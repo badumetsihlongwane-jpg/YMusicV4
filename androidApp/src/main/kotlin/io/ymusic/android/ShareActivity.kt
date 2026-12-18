@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.lifecycleScope
+import io.ymusic.ui.AppBrand
 import io.ymusic.ui.LinkAction
 import io.ymusic.ui.LinkPlayChooser
 import io.ymusic.ui.LinkQuickDownload
@@ -57,7 +58,7 @@ class ShareActivity : ComponentActivity() {
         val following = (application as YMusicApplication).graphIfBuilt()?.ymixFollowing
         setContent {
             val liveLocked = following?.collectAsState()?.value == true
-            LinkPlayChooser(settings, liveLocked) { picked ->
+            LinkPlayChooser(settings, liveLocked, brand = AppBrand.Sonora) { picked ->
                 if (picked != null) forward(url, picked) else finish()
             }
         }

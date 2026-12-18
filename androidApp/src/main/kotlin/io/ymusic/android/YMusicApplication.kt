@@ -93,6 +93,7 @@ import io.ymusic.telemetry.installSentryRemoteTags
 import io.ymusic.telemetry.shareLogTraceWithSentry
 import io.ymusic.ui.APP_HTTP_TIMEOUT
 import io.ymusic.ui.AndroidInputMode
+import io.ymusic.ui.AppBrand
 import io.ymusic.ui.AppGraph
 import io.ymusic.ui.AppHttpClients
 import io.ymusic.ui.CookieSignInScreen
@@ -735,6 +736,7 @@ class YMusicApplication : Application() {
         return AppGraph(
             shared.engines,
             player,
+            brand = AppBrand.Sonora,
             logger = rootLogger,
             playerCache = playerCache,
             systemAudioEffects = true,

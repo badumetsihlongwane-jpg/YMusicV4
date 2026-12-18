@@ -28,13 +28,19 @@ import org.jetbrains.compose.resources.stringResource
  * [LocalLiveLocked], which turns the queue rows off.
  */
 @Composable
-fun LinkPlayChooser(settings: SettingsStore, liveLocked: Boolean = false, onPick: (LinkAction?) -> Unit) {
+fun LinkPlayChooser(
+    settings: SettingsStore,
+    liveLocked: Boolean = false,
+    brand: AppBrand = AppBrand.YMusic,
+    onPick: (LinkAction?) -> Unit,
+) {
     val tag = settings.flow(AppSettings.uiLanguage).value.ifBlank { defaultUiLanguageTag() }
     remember(tag) { applyUiLocale(tag) }
     val palette = designPaletteFor(
         settings.flow(AppSettings.theme).value,
         androidx.compose.foundation.isSystemInDarkTheme(),
         settings.flow(AppSettings.themeAccent).value,
+        brand,
     )
     YMusicTheme(palette) {
         ElevatedBarDialog(

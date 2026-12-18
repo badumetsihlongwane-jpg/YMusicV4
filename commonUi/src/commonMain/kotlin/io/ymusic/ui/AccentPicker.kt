@@ -56,7 +56,12 @@ import kotlin.math.min
 
 /** Settings → Appearance row: the label and a swatch of the current accent; a tap opens [AccentPickerDialog]. */
 @Composable
-internal fun AccentRow(current: Color, onPick: (Color) -> Unit) {
+internal fun AccentRow(
+    current: Color,
+    defaultAccent: Color = DefaultAccent,
+    brand: AppBrand = AppBrand.YMusic,
+    onPick: (Color) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier
@@ -76,28 +81,35 @@ internal fun AccentRow(current: Color, onPick: (Color) -> Unit) {
     if (open) {
         AccentPickerDialog(
             initial = current,
+            defaultAccent = defaultAccent,
+            brand = brand,
             onDismiss = { open = false },
             onPick = { onPick(it); open = false },
         )
     }
 }
 
-/** Preset swatches, a hue bar and a hex field; Reset returns to [DefaultAccent]. The bar keeps the current saturation and
- *  brightness, capped per hue ([darkenedAccent]) so no pick is lighter than [MaxAccentLuminance]. */
 @Composable
-private fun AccentPickerDialog(initial: Color, onDismiss: () -> Unit, onPick: (Color) -> Unit) {
+private fun AccentPickerDialog(
+    initial: Color,
+    defaultAccent: Color,
+    brand: AppBrand,
+    onDismiss: () -> Unit,
+    onPick: (Color) -> Unit,
+) {
     val start = remember { hsvOf(initial) }
     var hue by remember { mutableFloatStateOf(start[0]) }
     var saturation by remember { mutableFloatStateOf(start[1]) }
     var brightness by remember { mutableFloatStateOf(start[2]) }
-    val picked = Color.hsv(hue, saturation, min(brightness, maxBrightness(hue, saturation)))
+    val picked = Color.hsv(hue, saturation, min(brightness, maxBrightness(hue, saturation, brand)))
     var hexText by remember { mutableStateOf(accentHexOf(initial)) }
     fun setColor(color: Color) {
-        val hsv = hsvOf(darkenedAccent(color))
+        val normalized = normalizeAccent(color, brand)
+        val hsv = hsvOf(normalized)
         hue = hsv[0]
         saturation = hsv[1]
         brightness = hsv[2]
-        hexText = accentHexOf(darkenedAccent(color))
+        hexText = accentHexOf(normalized)
     }
     ElevatedBarDialog(
         title = stringResource(Res.string.settings_accent_color),
@@ -105,7 +117,7 @@ private fun AccentPickerDialog(initial: Color, onDismiss: () -> Unit, onPick: (C
         canScrollBackward = false,
         canScrollForward = false,
         buttons = {
-            DialogSecondaryButton(stringResource(Res.string.sound_reset)) { setColor(DefaultAccent) }
+            DialogSecondaryButton(stringResource(Res.string.sound_reset)) { setColor(defaultAccent) }
             TextButton(onClick = { onPick(picked) }) {
                 Text(stringResource(Res.string.sound_ok), color = picked)
             }
@@ -115,10 +127,15 @@ private fun AccentPickerDialog(initial: Color, onDismiss: () -> Unit, onPick: (C
             Modifier.padding(horizontal = DesignSpacing.DialogRowHorizontal, vertical = DesignSpacing.Space16),
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
         ) {
-            AccentPresetRow(selectedHex = accentHexOf(picked), onPick = ::setColor)
+            AccentPresetRow(
+                selectedHex = accentHexOf(picked),
+                defaultAccent = defaultAccent,
+                brand = brand,
+                onPick = ::setColor,
+            )
             HueBar(hue) { h ->
                 hue = h
-                hexText = accentHexOf(Color.hsv(h, saturation, min(brightness, maxBrightness(h, saturation))))
+                hexText = accentHexOf(Color.hsv(h, saturation, min(brightness, maxBrightness(h, saturation, brand))))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space16)) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(picked).border(1.dp, DesignColors.OutlineSoft, CircleShape))
@@ -128,7 +145,7 @@ private fun AccentPickerDialog(initial: Color, onDismiss: () -> Unit, onPick: (C
                     onValueChange = { raw ->
                         val clean = raw.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
                         hexText = clean
-                        if (clean.length == 6) setColor(accentColorOf(clean))
+                        if (clean.length == 6) setColor(accentColorOf(clean, brand))
                     },
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 16.sp, color = DesignColors.Ink, fontFamily = FontFamily.Monospace),
@@ -143,15 +160,22 @@ private fun AccentPickerDialog(initial: Color, onDismiss: () -> Unit, onPick: (C
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccentPresetRow(selectedHex: String, onPick: (Color) -> Unit) {
+private fun AccentPresetRow(
+    selectedHex: String,
+    defaultAccent: Color,
+    brand: AppBrand,
+    onPick: (Color) -> Unit,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
     ) {
         val name = stringResource(Res.string.settings_accent_color)
-        AccentPresets.forEachIndexed { i, preset ->
-            val selected = accentHexOf(darkenedAccent(preset)) == selectedHex
-            val position = stringResource(Res.string.play_again_track_of, i + 1, AccentPresets.size)
+        val presets = listOf(defaultAccent) + AccentPresets.drop(1)
+        presets.forEachIndexed { i, preset ->
+            val normalized = normalizeAccent(preset, brand)
+            val selected = accentHexOf(normalized) == selectedHex
+            val position = stringResource(Res.string.play_again_track_of, i + 1, presets.size)
             Box(
                 Modifier
                     .size(32.dp)
@@ -159,7 +183,7 @@ private fun AccentPresetRow(selectedHex: String, onPick: (Color) -> Unit) {
                     .border(2.dp, if (selected) DesignColors.Ink else Color.Transparent, CircleShape)
                     .padding(DesignSpacing.Space4)
                     .clip(CircleShape)
-                    .background(darkenedAccent(preset))
+                    .background(normalized)
                     .selectable(selected = selected, role = Role.RadioButton) { onPick(preset) }
                     .a11yActionLabel("$name, $position"),
             )
@@ -200,8 +224,12 @@ private val AccentPresets = listOf(
 
 private val HueStops = (0..6).map { Color.hsv((it * 60f).coerceAtMost(359.99f), 1f, 1f) }
 
-/** The highest brightness [darkenedAccent] allows at this hue and saturation. */
-private fun maxBrightness(hue: Float, saturation: Float): Float = hsvOf(darkenedAccent(Color.hsv(hue, saturation, 1f)))[2]
+private fun normalizeAccent(color: Color, brand: AppBrand): Color =
+    if (brand == AppBrand.Sonora) color else darkenedAccent(color)
+
+/** The highest brightness allowed at this hue and saturation. */
+private fun maxBrightness(hue: Float, saturation: Float, brand: AppBrand): Float =
+    if (brand == AppBrand.Sonora) 1f else hsvOf(darkenedAccent(Color.hsv(hue, saturation, 1f)))[2]
 
 /** [hue 0..360, saturation 0..1, value 0..1]. */
 private fun hsvOf(color: Color): FloatArray {

@@ -151,9 +151,11 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
                 onSelect = { value -> scope.launch { graph.settings.put(AppSettings.theme, value) } },
             )
             AccentRow(
-                current = accentColorOf(accent),
+                current = if (accent.isBlank()) DesignColors.Accent else accentColorOf(accent, graph.brand),
+                defaultAccent = defaultAccentFor(graph.brand),
+                brand = graph.brand,
                 onPick = { color ->
-                    val hex = accentHexOf(color).takeIf { it != accentHexOf(DefaultAccent) }.orEmpty()
+                    val hex = accentHexOf(color).takeIf { it != accentHexOf(defaultAccentFor(graph.brand)) }.orEmpty()
                     scope.launch { graph.settings.put(AppSettings.themeAccent, hex) }
                 },
             )

@@ -4,6 +4,7 @@ Module detail for the one-line summary in the root [`AGENTS.md`](../AGENTS.md) �
 
 - **What it is** — the Android product shell: plain AGP 9 application module booting the same shared `App` over ExoPlayer + MSE YouTube. The WebView is the login browser and the cookie store (`WebViewCookieJar` wraps `CookieManager`). Settings → Link devices scans a desktop QR (Play services code scanner, no CAMERA permission), confirms a matching code, unlocks with PIN/biometric, and POSTs the encrypted jar.
   - **`com.android.application` cannot combine with the KMP plugin since AGP 9** — plain layout `src/main/`, built-in Kotlin, `org.jetbrains.compose` plugin applied for dependency substitution.
+- **SONORA identity** — the Android composition root selects `AppBrand.Sonora`, enabling its dark-first palette, launcher artwork, and touch bottom navigation while retaining the shared playback, search, and library implementations.
 
 - **Version code** — the installed versionCode is 10000 + `ymusic.versionCode` (10036 for base 36). Everything
   that compares or reports a version uses the base code, `BuildConfig.BASE_VERSION_CODE`: the updater against the
