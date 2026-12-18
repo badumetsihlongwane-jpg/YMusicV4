@@ -87,6 +87,7 @@ import io.ymusic.ui.resources.cd_next
 import io.ymusic.ui.resources.cd_pause
 import io.ymusic.ui.resources.cd_play
 import io.ymusic.ui.resources.cd_stop_dismiss
+import io.ymusic.ui.resources.sonora_app_name
 import org.jetbrains.compose.resources.stringResource
 
 private val RailMinWindowWidth = 750.dp
@@ -172,6 +173,7 @@ internal class RailContent(
     val onCheckUpdate: (() -> Unit)?,
     val websiteUrl: String,
     val onSelect: (AppSection) -> Unit,
+    val brand: AppBrand = AppBrand.YMusic,
 )
 
 /**
@@ -354,11 +356,11 @@ private fun RailHeader(rail: RailContent, onToggle: () -> Unit) {
         } else {
             Box(Modifier.padding(start = RailToggleStart)) { RailToggle(rail, expanded = true, onToggle) }
         }
-        AppLogo(DesignSpacing.Space24)
+        AppLogo(DesignSpacing.Space24, brand = rail.brand)
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(Res.string.app_name),
+                    stringResource(if (rail.brand == AppBrand.Sonora) Res.string.sonora_app_name else Res.string.app_name),
                     style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
                 )
                 if (rail.premium) PremiumBadge()

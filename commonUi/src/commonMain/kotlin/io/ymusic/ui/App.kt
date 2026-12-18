@@ -241,7 +241,7 @@ fun App(
     val tag by graph.uiLanguage.collectAsStateWithLifecycle()
     val themePref by remember(graph) { graph.settings.flow(AppSettings.theme) }.collectAsStateWithLifecycle()
     val accentPref by remember(graph) { graph.settings.flow(AppSettings.themeAccent) }.collectAsStateWithLifecycle()
-    val palette = designPaletteFor(themePref, androidx.compose.foundation.isSystemInDarkTheme(), accentPref)
+    val palette = designPaletteFor(themePref, androidx.compose.foundation.isSystemInDarkTheme(), accentPref, graph.brand)
     var section by sectionState
     LaunchedEffect(graph.settings) {
         snapshotFlow { sectionState.value }
@@ -405,7 +405,10 @@ private fun AppRoot(
         var discoverTab by rememberSaveable {
             val saved = graph.settings.flow(AppSettings.lastDiscoverTab).value
             // Trending music on a fresh install — Home stays empty until YouTube has watch history.
-            mutableStateOf(discoverTabs.firstOrNull { it.key == saved } ?: DiscoverTab.Music)
+            mutableStateOf(
+                discoverTabs.firstOrNull { it.key == saved }
+                    ?: if (graph.brand == AppBrand.Sonora) DiscoverTab.Home else DiscoverTab.Music,
+            )
         }
         LaunchedEffect(discoverTab) { graph.settings.put(AppSettings.lastDiscoverTab, discoverTab.key) }
         // Live swipe progress (−1..1) so the Discover underline tracks the drag, not just the commit.
@@ -415,6 +418,7 @@ private fun AppRoot(
         val snackbarHostState = remember { SnackbarHostState() }
         // Snackbars sit above the mini player, which is drawn deep in the shell.
         var miniHeightPx by remember { mutableIntStateOf(0) }
+        var bottomNavigationHeightPx by remember { mutableIntStateOf(0) }
         val showSnackbar: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -868,6 +872,18 @@ private fun AppRoot(
                 else -> onSection(target)
             }
         }
+        val openSonoraSearch: () -> Unit = {
+            graph.pip.nowPlayingOpen.value = false
+            nowPlayingPeeking = false
+            val searchLayers = sectionLayers.getOrPut(AppSection.YtMusic) { mutableStateListOf() }
+            val existing = searchLayers.indexOfFirst { it is AppLayer.Search }
+            when {
+                existing >= 0 && existing == searchLayers.lastIndex -> Unit
+                existing >= 0 -> searchLayers.add(searchLayers.removeAt(existing))
+                else -> searchLayers.add(AppLayer.Search(SearchSession.music(graph, scope)))
+            }
+            openSection(AppSection.YtMusic)
+        }
         if (coffeeNeedsApp) {
             graph.storeBilling?.let { billing ->
                 val app by billing.app.collectAsStateWithLifecycle()
@@ -1041,6 +1057,7 @@ private fun AppRoot(
                                 rail = RailContent(
                                     section = section,
                                     sections = listedSections(catalogue != null, graph.guest, showCoffee, showYmix),
+                                    brand = graph.brand,
                                     appVersion = graph.appVersion,
                                     premium = premium,
                                     updateWaiting = graph.updates?.status?.collectAsStateWithLifecycle()?.value is AppUpdateStatus.Offered,
@@ -1071,6 +1088,7 @@ private fun AppRoot(
                                 drawerContent = {
                                     AppDrawer(
                                         section = section,
+                                        brand = graph.brand,
                                         appVersion = graph.appVersion,
                                         guest = graph.guest,
                                         showCatalogue = catalogue != null,
@@ -1368,7 +1386,13 @@ private fun AppRoot(
                                     }
                                 } else {
                                     val miniVisible = !railWindow && coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null
-                                    val miniInset = if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp
+                                    val miniInset =
+                                        (if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp) +
+                                            if (graph.brand == AppBrand.Sonora && platformUsesTouch) {
+                                                with(LocalDensity.current) { bottomNavigationHeightPx.toDp() }
+                                            } else {
+                                                0.dp
+                                            }
                                     // A screen reader takes a row painted over by the bar as visible, focusing it without
                                     // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
@@ -1382,11 +1406,39 @@ private fun AppRoot(
                                                 LocalNestedBack provides nestedBack,
                                             ) { screens() }
                                         }
-                                        if (!railWindow) mini(
-                                            Modifier.align(Alignment.BottomCenter)
-                                                .fillMaxWidth()
-                                                .navigationBarsPadding(),
-                                        )
+                                        if (!railWindow) {
+                                            if (graph.brand == AppBrand.Sonora && platformUsesTouch) {
+                                                Column(
+                                                    Modifier.align(Alignment.BottomCenter)
+                                                        .fillMaxWidth()
+                                                        .navigationBarsPadding(),
+                                                ) {
+                                                    mini(Modifier.fillMaxWidth())
+                                                    SonoraBottomNavigation(
+                                                        section = section,
+                                                        searchOpen = section == AppSection.YtMusic && layers.any { it is AppLayer.Search },
+                                                        onHome = {
+                                                            graph.pip.nowPlayingOpen.value = false
+                                                            nowPlayingPeeking = false
+                                                            sectionLayers[AppSection.Discover]?.clear()
+                                                            discoverTab = DiscoverTab.Home
+                                                            openSection(AppSection.Discover)
+                                                        },
+                                                        onSearch = openSonoraSearch,
+                                                        onLibrary = { openLibraryRoot() },
+                                                        modifier = Modifier.onSizeChanged {
+                                                            bottomNavigationHeightPx = it.height
+                                                        },
+                                                    )
+                                                }
+                                            } else {
+                                                mini(
+                                                    Modifier.align(Alignment.BottomCenter)
+                                                        .fillMaxWidth()
+                                                        .navigationBarsPadding(),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

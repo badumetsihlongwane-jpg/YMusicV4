@@ -46,6 +46,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.ymusic.ui.resources.Res
 import io.ymusic.ui.resources.app_name
 import io.ymusic.ui.resources.badge_premium
+import io.ymusic.ui.resources.sonora_app_name
+import io.ymusic.ui.resources.sonora_logo_square
 import io.ymusic.ui.resources.update_check
 import io.ymusic.ui.resources.ymusic_logo_square
 import org.jetbrains.compose.resources.painterResource
@@ -58,9 +60,9 @@ private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark)
 
 /** The logo, clipped to its disc here: clipped layer by layer, the rim's antialiasing compounds into a hard step. */
 @Composable
-internal fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
+internal fun AppLogo(size: Dp, modifier: Modifier = Modifier, brand: AppBrand = AppBrand.YMusic) {
     Image(
-        painterResource(Res.drawable.ymusic_logo_square),
+        painterResource(if (brand == AppBrand.Sonora) Res.drawable.sonora_logo_square else Res.drawable.ymusic_logo_square),
         contentDescription = null,
         modifier = modifier.size(size).clip(CircleShape),
     )
@@ -97,6 +99,7 @@ fun AppDrawer(
     open: Boolean = false,
     /** The window inset the drawer's parent pads at its start: the sheet reaches under it, or a closed drawer leaves only the parent, not the window. */
     startInset: Dp = 0.dp,
+    brand: AppBrand = AppBrand.YMusic,
 ) {
     ModalDrawerSheet(
         modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset),
@@ -107,7 +110,7 @@ fun AppDrawer(
         Column(Modifier.fillMaxHeight().padding(start = startInset)) {
             val updateStatus = updates?.status?.collectAsStateWithLifecycle()?.value
             val updateWaiting = updateStatus is AppUpdateStatus.Offered
-            DrawerHeader(appVersion, premium, onCheckUpdate, updateWaiting, websiteUrl)
+            DrawerHeader(brand, appVersion, premium, onCheckUpdate, updateWaiting, websiteUrl)
             HorizontalDivider(color = DesignColors.Divider)
             val listed = listedSections(showCatalogue, guest, showCoffee, showYmix)
             // Keyed on open: Material3's drawer keeps its content composed while closed.
@@ -134,14 +137,21 @@ fun AppDrawer(
 }
 
 @Composable
-private fun DrawerHeader(appVersion: String?, premium: Boolean, onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String) {
+private fun DrawerHeader(
+    brand: AppBrand,
+    appVersion: String?,
+    premium: Boolean,
+    onCheckUpdate: (() -> Unit)?,
+    updateWaiting: Boolean,
+    websiteUrl: String,
+) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 13.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppLogo(46.dp)
+            AppLogo(46.dp, brand = brand)
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(Res.string.app_name),
+                        stringResource(if (brand == AppBrand.Sonora) Res.string.sonora_app_name else Res.string.app_name),
                         style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
                     )
                     if (premium) {
