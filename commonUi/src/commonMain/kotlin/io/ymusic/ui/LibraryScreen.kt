@@ -312,7 +312,10 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             }
             var tab by rememberSaveable {
                 val saved = graph.settings.flow(AppSettings.lastLibraryTab).value
-                mutableStateOf(LibraryTab.entries.firstOrNull { it.key == saved } ?: LibraryTab.Folders)
+                mutableStateOf(
+                    LibraryTab.entries.firstOrNull { it.key == saved }
+                        ?: if (graph.brand == AppBrand.Sonora) LibraryTab.Songs else LibraryTab.Folders,
+                )
             }
             LaunchedEffect(tab) { graph.settings.put(AppSettings.lastLibraryTab, tab.key) }
             // A multi-select (the Songs tab's, an opened playlist's or folder's) holds the Library on its tab until it ends.

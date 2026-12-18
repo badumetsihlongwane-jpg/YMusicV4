@@ -1745,6 +1745,12 @@ private fun DiscoverFeed(
             FeedList(
                 session.pager,
                 coordinator,
+                topContent = if (graph.brand == AppBrand.Sonora && tab == DiscoverTab.Home) {
+                    { SonoraHomeRecent(graph, coordinator) }
+                } else {
+                    null
+                },
+                sonoraCards = graph.brand == AppBrand.Sonora && tab == DiscoverTab.Home,
                 emptyMessage = stringResource(
                     when (tab) {
                         DiscoverTab.Music -> Res.string.discover_no_trending

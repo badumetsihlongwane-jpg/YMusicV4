@@ -298,6 +298,7 @@ fun SearchScreen(
             FeedList(
                 s.pager,
                 coordinator,
+                sonoraCards = graph.brand == AppBrand.Sonora,
                 emptyMessage = stringResource(Res.string.search_no_results),
                 onOpen = onOpen,
                 listState = s.listState,

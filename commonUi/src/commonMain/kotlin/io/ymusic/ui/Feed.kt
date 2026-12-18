@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -365,6 +366,7 @@ fun FeedList(
     topContent: (@Composable () -> Unit)? = null,
     listState: LazyListState? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    sonoraCards: Boolean = false,
 ) {
     val state by pager.state.collectAsStateWithLifecycle()
     // Pull-to-refresh / F5 reloads the surface from the top: drop any chip filter and take the
@@ -421,7 +423,18 @@ fun FeedList(
                         }
                     }
                 } else {
-                    FeedSections(s, pager, coordinator, modifier, onOpen, onPlayItem, topContent, listState, onDeeplink)
+                    FeedSections(
+                        s,
+                        pager,
+                        coordinator,
+                        modifier,
+                        onOpen,
+                        onPlayItem,
+                        topContent,
+                        listState,
+                        onDeeplink,
+                        sonoraCards,
+                    )
                 }
             }
         }
@@ -579,6 +592,7 @@ private fun FeedSections(
     topContent: (@Composable () -> Unit)? = null,
     hoistedListState: LazyListState? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    sonoraCards: Boolean = false,
 ) {
     // Collapsible sections start collapsed; the map survives recomposition, keyed by section slot.
     val expanded = remember { mutableStateMapOf<Int, Boolean>() }
@@ -638,6 +652,7 @@ private fun FeedSections(
                     onOpen = onOpen,
                     onPlayItem = onPlayItem,
                     onDeeplink = onDeeplink,
+                    sonoraCards = sonoraCards,
                 )
                 firstIndex += section.items.size
             }
@@ -687,6 +702,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
     onOpen: ((YtFeedItem) -> Unit)? = null,
     onPlayItem: ((YtFeedItem) -> Unit)? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    sonoraCards: Boolean = false,
 ) {
     if (section.header != null || section.collapsible) {
         item {
@@ -731,7 +747,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
     val collapsedCount = columns * ladder[(columns - 1).coerceAtMost(ladder.lastIndex)].coerceAtLeast(1)
     val shown = if (expanded) section.items else section.items.take(collapsedCount)
     val keys = feedItemKeys(sectionIndex, shown)
-    if (columns == 1) {
+    if (columns == 1 && sonoraCards) {
+        item {
+            LazyRow(
+                Modifier.horizontalMouseDragScroll(rememberLazyListState()),
+                contentPadding = PaddingValues(horizontal = metrics.margin - metrics.inset),
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
+            ) {
+                items(shown.size, key = { keys[it] }) { i ->
+                    val item = shown[i]
+                    FeedGridCard(
+                        item,
+                        actions = itemActions(item, coordinator),
+                        onClick = rememberItemClick(item, section, coordinator, onOpen, onPlayItem),
+                        modifier = Modifier.width(SonoraHomeCardWidth)
+                            .then(moreFocus.item(firstIndex + i))
+                            .then(sectionFocus.item(i)),
+                        inset = 0.dp,
+                    )
+                }
+            }
+        }
+    } else if (columns == 1) {
         items(shown.size, key = { keys[it] }) { i ->
             val item = shown[i]
             FeedListItem(
@@ -780,6 +817,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
         }
     }
 }
+
+private val SonoraHomeCardWidth = 188.dp
 
 /** Keyed, so a focused toggle keeps its node (and focus) when the rows above it come and go. */
 private fun showMoreKey(sectionIndex: Int) = "show-more:$sectionIndex"
