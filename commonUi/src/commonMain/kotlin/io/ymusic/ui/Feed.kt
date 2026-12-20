@@ -747,7 +747,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
     val collapsedCount = columns * ladder[(columns - 1).coerceAtMost(ladder.lastIndex)].coerceAtLeast(1)
     val shown = if (expanded) section.items else section.items.take(collapsedCount)
     val keys = feedItemKeys(sectionIndex, shown)
-    if (columns == 1 && sonoraCards) {
+    if (columns == 1 && sonoraCards && section.header != null && shown.size > 1) {
         item {
             LazyRow(
                 Modifier.horizontalMouseDragScroll(rememberLazyListState()),

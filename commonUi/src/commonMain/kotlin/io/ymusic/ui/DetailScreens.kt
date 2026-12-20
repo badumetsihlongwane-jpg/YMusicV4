@@ -17,10 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,9 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +56,7 @@ import io.ymusic.dynamicengine.yt.YtFeedItem
 import io.ymusic.dynamicengine.yt.YtFeedPage
 import io.ymusic.dynamicengine.yt.YtPageHeader
 import io.ymusic.dynamicengine.yt.YtPageTab
+import io.ymusic.dynamicengine.yt.YtThumb
 import io.ymusic.dynamicengine.yt.extractChannelDetail
 import io.ymusic.dynamicengine.yt.extractPlaylistDetail
 import io.ymusic.dynamicengine.yt.removeFromPlaylist
@@ -64,9 +71,11 @@ import io.ymusic.ui.resources.cd_shuffle
 import io.ymusic.ui.resources.channel_sign_in_to_subscribe
 import io.ymusic.ui.resources.detail_playlist
 import io.ymusic.ui.resources.local_playlist_create
+import io.ymusic.ui.resources.play_all
 import io.ymusic.ui.resources.playlist_removed
 import io.ymusic.ui.resources.playlist_saved
 import io.ymusic.ui.resources.playlist_sign_in_to_save
+import io.ymusic.ui.resources.shuffle_all
 import io.ymusic.ui.resources.subscribe
 import io.ymusic.ui.resources.subscribed
 import io.ymusic.ui.resources.yt_playlist_removed_video
@@ -221,9 +230,23 @@ fun PlaylistDetailScreen(
                 },
                 topContent = {
                     val title = ready?.pageHeader?.title ?: item.title
+                    val headerArtwork = ready?.pageHeader?.thumbs?.takeIf { it.isNotEmpty() } ?: item.thumbs
                     PlaylistHeader(
                         title = title,
                         meta = ready?.pageHeader?.subtitleLine1 ?: item.subtitleLine1,
+                        artwork = headerArtwork,
+                        onPlayAll = if (videos.isEmpty()) {
+                            null
+                        } else {
+                            {
+                                coordinator.playAll(
+                                    videos,
+                                    startIndex = 0,
+                                    shuffle = false,
+                                    source = ready.queueSource(coordinator.graph.engines, s.url, videos, s.log),
+                                )
+                            }
+                        },
                         onShuffle = if (videos.isEmpty()) {
                             null
                         } else {
@@ -273,7 +296,23 @@ internal fun PlaylistHeader(
     onCreateLocal: (() -> Unit)? = null,
     save: (@Composable () -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    artwork: List<YtThumb> = emptyList(),
+    onPlayAll: (() -> Unit)? = null,
 ) {
+    if (DesignColors.isSonora) {
+        SonoraPlaylistHeroHeader(
+            title = title,
+            meta = meta,
+            artwork = artwork,
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            onDownload = onDownload,
+            onCreateLocal = onCreateLocal,
+            save = save,
+            onShare = onShare,
+        )
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
             Text(
@@ -310,6 +349,134 @@ internal fun PlaylistHeader(
         // 8dp under the divider + the first row's own 8dp = the list's 16dp item rhythm; without
         // it the first video hugs the divider at half the spacing of every following row.
         HorizontalDivider(color = DesignColors.StackNear, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+    }
+}
+
+@Composable
+private fun SonoraPlaylistHeroHeader(
+    title: String,
+    meta: String?,
+    artwork: List<YtThumb>,
+    onPlayAll: (() -> Unit)?,
+    onShuffle: (() -> Unit)?,
+    onDownload: (() -> Unit)?,
+    onCreateLocal: (() -> Unit)?,
+    save: (@Composable () -> Unit)?,
+    onShare: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        DesignColors.Accent.copy(alpha = 0.14f),
+                        DesignColors.Surface,
+                    ),
+                ),
+            )
+            .padding(top = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val artShape = RoundedCornerShape(18.dp)
+        Box(
+            modifier = Modifier
+                .size(204.dp)
+                .shadow(16.dp, artShape)
+                .clip(artShape)
+                .background(DesignColors.Placeholder),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (artwork.isNotEmpty()) {
+                ThumbImage(artwork, artShape) {
+                    ThumbPlaceholder(Icons.Outlined.MusicNote, 56.dp)
+                }
+            } else {
+                ThumbPlaceholder(Icons.Outlined.MusicNote, 56.dp)
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                title,
+                style = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong, lineHeight = 28.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            meta?.let {
+                Text(
+                    it,
+                    style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onPlayAll != null) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(DesignColors.Accent)
+                        .clickable(role = Role.Button, onClick = onPlayAll),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = DesignColors.OnAccent)
+                    Text(
+                        stringResource(Res.string.play_all),
+                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DesignColors.OnAccent),
+                    )
+                }
+            }
+            if (onShuffle != null) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(DesignColors.SurfaceElevated)
+                        .border(1.dp, DesignColors.OutlineSoft, RoundedCornerShape(999.dp))
+                        .clickable(role = Role.Button, onClick = onShuffle),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = DesignColors.InkStrong)
+                    Text(
+                        stringResource(Res.string.shuffle_all),
+                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            save?.invoke()
+            ActionIcon(Icons.Outlined.Share, stringResource(Res.string.cd_share), enabled = onShare != null, onClick = { onShare?.invoke() })
+            ActionIcon(Icons.Outlined.FileDownload, stringResource(Res.string.cd_download), enabled = onDownload != null, onClick = { onDownload?.invoke() })
+            if (onCreateLocal != null) ActionIcon(Icons.Outlined.LibraryAdd, stringResource(Res.string.local_playlist_create), onClick = onCreateLocal)
+        }
+        HorizontalDivider(color = DesignColors.Divider, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
 }
 
@@ -529,6 +696,10 @@ private fun ChannelHeader(
     subscribing: Boolean,
     onToggleSubscription: (channelId: String) -> Unit,
 ) {
+    if (DesignColors.isSonora) {
+        SonoraArtistHeroHeader(header, fallback, subscribed, subscribing, onToggleSubscription)
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         val banner = header?.banner.orEmpty()
         if (banner.isNotEmpty()) {
@@ -580,6 +751,97 @@ private fun ChannelHeader(
                 SubscribePill(subscribed, subscribing) { onToggleSubscription(channelId) }
             }
         }
+    }
+}
+
+@Composable
+private fun SonoraArtistHeroHeader(
+    header: YtPageHeader?,
+    fallback: YtFeedItem,
+    subscribed: Boolean?,
+    subscribing: Boolean,
+    onToggleSubscription: (channelId: String) -> Unit,
+) {
+    val banner = header?.banner.orEmpty()
+    val thumbs = header?.thumbs?.takeIf { it.isNotEmpty() } ?: fallback.thumbs
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        DesignColors.Accent.copy(alpha = 0.12f),
+                        DesignColors.Surface,
+                    ),
+                ),
+            )
+            .padding(bottom = 8.dp),
+    ) {
+        if (banner.isNotEmpty()) {
+            Box(
+                Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                ThumbImage(banner, RoundedCornerShape(18.dp)) {
+                    ThumbPlaceholder(Icons.Outlined.Image, 32.dp)
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                            ),
+                        ),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(76.dp)
+                    .shadow(8.dp, CircleShape)
+                    .clip(CircleShape)
+                    .border(2.dp, DesignColors.Accent.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                ThumbImage(thumbs, CircleShape) {
+                    ThumbPlaceholder(Icons.Outlined.Person, 32.dp, DesignColors.PlaceholderDim)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    header?.title ?: fallback.title,
+                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = header?.subtitleLine2 ?: header?.subtitleLine1 ?: fallback.subtitleLine1
+                meta?.let {
+                    Text(
+                        it,
+                        style = TextStyle(fontSize = 12.5.sp, color = DesignColors.InkSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            header?.channelId?.let { channelId ->
+                SubscribePill(subscribed, subscribing) { onToggleSubscription(channelId) }
+            }
+        }
+        HorizontalDivider(color = DesignColors.Divider, modifier = Modifier.padding(horizontal = 16.dp))
     }
 }
 

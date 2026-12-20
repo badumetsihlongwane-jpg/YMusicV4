@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
@@ -99,10 +100,12 @@ import io.ymusic.mediastore.model.MediaStoreBucket
 import io.ymusic.mediastore.model.MediaStoreItem
 import io.ymusic.mediastore.model.Playlist
 import io.ymusic.mediastore.model.PlaylistItemDetail
+import io.ymusic.player.QueueOrigin
 import io.ymusic.settings.AppSettings
 import io.ymusic.settings.SettingsStore
 import io.ymusic.settings.flow
 import io.ymusic.settings.put
+import io.ymusic.sonora.music.LikedTrack
 import io.ymusic.ui.playhistory.PlayHistoryStore
 import io.ymusic.ui.playhistory.mediaItemsByPlayHistoryCodes
 import io.ymusic.ui.resources.Res
@@ -166,6 +169,11 @@ import io.ymusic.ui.resources.playlist_top_tracks_desc
 import io.ymusic.ui.resources.queue_last
 import io.ymusic.ui.resources.queue_next
 import io.ymusic.ui.resources.shuffle_all
+import io.ymusic.ui.resources.sonora_liked_songs
+import io.ymusic.ui.resources.sonora_liked_songs_empty
+import io.ymusic.ui.resources.sonora_playlist_description_hint
+import io.ymusic.ui.resources.sonora_playlist_edit_details
+import io.ymusic.ui.resources.sonora_unlike_track
 import io.ymusic.ui.resources.sort_date_added
 import io.ymusic.ui.resources.sort_date_created
 import io.ymusic.ui.resources.sort_last_added
@@ -284,11 +292,12 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
 
     // App-level so a scan survives leaving the Library screen and still notifies on completion.
     val scanController = LocalScanController.current
+    val likedTracks by graph.likedTracks.tracks.collectAsStateWithLifecycle()
 
     val loaded = content
     when {
         loaded == null -> CenteredBox { CircularProgressIndicator() }
-        loaded.isEmpty -> EmptyLibrary(graph.scanLibraryFolder, scanController)
+        loaded.isEmpty && !(graph.brand == AppBrand.Sonora && likedTracks.isNotEmpty()) -> EmptyLibrary(graph.scanLibraryFolder, scanController)
         else -> {
             // Download location (a Library folder, root or nested) — the Folders tab marks it and its
             // menu re-designates it. Only meaningful when the shell can download.
@@ -312,9 +321,10 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             }
             var tab by rememberSaveable {
                 val saved = graph.settings.flow(AppSettings.lastLibraryTab).value
+                val sonoraFallback = if (loaded.isEmpty) LibraryTab.Playlists else LibraryTab.Songs
                 mutableStateOf(
                     LibraryTab.entries.firstOrNull { it.key == saved }
-                        ?: if (graph.brand == AppBrand.Sonora) LibraryTab.Songs else LibraryTab.Folders,
+                        ?: if (graph.brand == AppBrand.Sonora) sonoraFallback else LibraryTab.Folders,
                 )
             }
             LaunchedEffect(tab) { graph.settings.put(AppSettings.lastLibraryTab, tab.key) }
@@ -1114,6 +1124,7 @@ internal fun DeleteFromDiskDialog(
 // PlayHistoryStore), so they use negative ids that AUTOINCREMENT user playlists (always positive)
 // never collide with.
 private const val SMART_RECENT_PLAY = -1L
+private const val SMART_LIKED_SONGS = -2L
 private const val SMART_TOP_TRACKS = -3L
 
 /** One row in the Playlists list: either a computed system playlist or a user-created one. */
@@ -1128,7 +1139,16 @@ private data class SmartEntry(
     val icon: ImageVector,
 ) : PlaylistEntry
 
-private data class UserEntry(val playlist: Playlist, val count: Int, val artUrl: String?) : PlaylistEntry {
+private data class LikedEntry(val count: Int) : PlaylistEntry {
+    override val id: Long get() = SMART_LIKED_SONGS
+}
+
+private data class UserEntry(
+    val playlist: Playlist,
+    val count: Int,
+    val artUrl: String?,
+    val description: String = "",
+) : PlaylistEntry {
     override val id get() = playlist.id
 }
 
@@ -1205,6 +1225,8 @@ private fun PlaylistsTab(
     }
 
     // Create / rename / delete dialogs (user playlists only).
+    val likedTracks by graph.likedTracks.tracks.collectAsStateWithLifecycle()
+    val descriptions by graph.playlistMetadata.descriptions.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -1215,19 +1237,34 @@ private fun PlaylistsTab(
             confirmLabel = stringResource(Res.string.playlist_create_confirm),
             initial = "",
             existingNames = userLists.orEmpty().map { it.first.name },
+            initialDescription = if (graph.brand == AppBrand.Sonora) "" else null,
             onDismiss = { showCreate = false },
             onConfirm = { name -> store.createPlaylist(name); refreshTick++ },
+            onConfirmWithDescription = { name, description ->
+                val created = store.createPlaylist(name)
+                if (description.isNotBlank()) graph.playlistMetadata.setDescription(created.id, description)
+                refreshTick++
+            },
         )
     }
     renaming?.let { pl ->
         PlaylistNameDialog(
-            title = stringResource(Res.string.playlist_rename_title),
+            title = stringResource(
+                if (graph.brand == AppBrand.Sonora) Res.string.sonora_playlist_edit_details else Res.string.playlist_rename_title,
+            ),
             confirmLabel = stringResource(Res.string.playlist_rename_confirm),
             initial = pl.name,
             // The playlist's own current name isn't a collision (renaming with no change / just casing).
             existingNames = userLists.orEmpty().map { it.first.name }.filter { !it.equals(pl.name, ignoreCase = true) },
+            initialDescription = if (graph.brand == AppBrand.Sonora) descriptions[pl.id].orEmpty() else null,
             onDismiss = { renaming = null },
             onConfirm = { name -> store.renamePlaylist(pl.id, name); refreshTick++ },
+            onConfirmWithDescription = { name, description ->
+                store.renamePlaylist(pl.id, name)
+                graph.playlistMetadata.setDescription(pl.id, description)
+                if (selected?.first == pl.id) selected = pl.id to name
+                refreshTick++
+            },
         )
     }
     deleting?.let { pl ->
@@ -1236,6 +1273,7 @@ private fun PlaylistsTab(
             onDismiss = { deleting = null },
             delete = {
                 store.deletePlaylist(pl.id)
+                graph.playlistMetadata.remove(pl.id)
                 if (selected?.first == pl.id) selected = null
                 refreshTick++
             },
@@ -1248,6 +1286,7 @@ private fun PlaylistsTab(
     val showEmptyHint = userLists?.isEmpty() == true && (transfer.canImport || transfer.canRestore)
 
     val open = selected
+    val isLikedOpen = open?.first == SMART_LIKED_SONGS
     val isUser = open != null && open.first > 0
     val sort = rememberSortState("playlists", graph.settings)
     // Level content: system playlists (shown at once) + user playlists at the list level; the opened
@@ -1256,13 +1295,23 @@ private fun PlaylistsTab(
         if (open != null) {
             emptyList()
         } else {
-            smartPlaylists + (userLists?.let { sort.sort(it, playlistSortOptions).map { p -> UserEntry(p.first, p.second, userArt[p.first.id]) } } ?: emptyList())
+            val pinned: List<PlaylistEntry> = if (graph.brand == AppBrand.Sonora) {
+                listOf(LikedEntry(likedTracks.size)) + smartPlaylists
+            } else {
+                smartPlaylists
+            }
+            pinned + (userLists?.let {
+                sort.sort(it, playlistSortOptions).map { p ->
+                    UserEntry(p.first, p.second, userArt[p.first.id], descriptions[p.first.id].orEmpty())
+                }
+            } ?: emptyList())
         }
     val songs: List<MediaStoreItem> = when {
-        open == null -> emptyList()
+        open == null || isLikedOpen -> emptyList()
         isUser -> playlistSongSort.sort(userItems.orEmpty(), playlistSongSortOptions).map { it.mediaItem }
         else -> systemSongs.orEmpty()
     }
+    val openDescription = if (isUser && open != null) descriptions[open.first].orEmpty() else ""
     // The first item is always the header — the list-level toolbar, or the drill-down back-row. Both
     // use the same row padding/height, so it stays put across the drill-in. A user playlist carries a
     // sort control at the same end position as the list-level toolbar's (system playlists carry none).
@@ -1270,21 +1319,43 @@ private fun PlaylistsTab(
         if (open == null) {
             PlaylistsToolbar(sort, transferMenu) { showCreate = true }
         } else {
-            DrillDownHeader(
-                open.second,
-                onBack = { selected = null },
-                trailing = {
-                    if (songs.isNotEmpty()) ShuffleAllButton(songs, coordinator)
-                    if (isUser) {
-                        SortControl(
-                            playlistSongSortOptions.map { it.label },
-                            playlistSongSort,
-                            manualIndex = PLAYLIST_MANUAL_SORT,
-                            onArrange = { arranging = true },
-                        )
-                    }
-                },
-            )
+            Column(Modifier.fillMaxWidth()) {
+                DrillDownHeader(
+                    open.second,
+                    onBack = { selected = null },
+                    trailing = {
+                        if (isLikedOpen && likedTracks.isNotEmpty()) {
+                            IconButtonAction(Icons.Default.Shuffle, stringResource(Res.string.shuffle_all)) {
+                                coordinator.player.setShuffle(true)
+                                coordinator.player.setQueue(
+                                    likedTracks.map { it.toPlayableItem() },
+                                    playIndex = likedTracks.indices.random(),
+                                    origin = QueueOrigin.Playlist,
+                                )
+                            }
+                        } else if (songs.isNotEmpty()) {
+                            ShuffleAllButton(songs, coordinator)
+                        }
+                        if (isUser) {
+                            SortControl(
+                                playlistSongSortOptions.map { it.label },
+                                playlistSongSort,
+                                manualIndex = PLAYLIST_MANUAL_SORT,
+                                onArrange = { arranging = true },
+                            )
+                        }
+                    },
+                )
+                if (openDescription.isNotBlank()) {
+                    Text(
+                        openDescription,
+                        style = ListSubStyle,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 8.dp),
+                    )
+                }
+            }
         }
     }
     if (arranging && open != null && isUser) {
@@ -1388,6 +1459,30 @@ private fun PlaylistsTab(
                             PlaylistCard(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it })
                         }
                         if (showEmptyHint) item("empty", span = { GridItemSpan(maxLineSpan) }) { NoPlaylistsHint(transfer) }
+                    } else if (isLikedOpen) {
+                        if (likedTracks.isEmpty()) {
+                            item("liked-empty", span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                    Text(stringResource(Res.string.sonora_liked_songs_empty), style = ListSubStyle)
+                                }
+                            }
+                        } else {
+                            items(likedTracks.indices.toList(), key = { likedTracks[it].canonicalId }, span = { GridItemSpan(maxLineSpan) }) { i ->
+                                Box(Modifier.bleedGridPadding()) {
+                                    LikedTrackRow(
+                                        track = likedTracks[i],
+                                        onPlay = {
+                                            coordinator.player.setQueue(
+                                                likedTracks.map { it.toPlayableItem() },
+                                                playIndex = i,
+                                                origin = QueueOrigin.Playlist,
+                                            )
+                                        },
+                                        onUnlike = { scope.launch { graph.likedTracks.remove(likedTracks[i].canonicalId) } },
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         val perRow = librarySongColumns(layoutWidth)
                         items(
@@ -1410,6 +1505,28 @@ private fun PlaylistsTab(
                             PlaylistRow(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it })
                         }
                         if (showEmptyHint) item("empty") { NoPlaylistsHint(transfer) }
+                    } else if (isLikedOpen) {
+                        if (likedTracks.isEmpty()) {
+                            item("liked-empty") {
+                                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                    Text(stringResource(Res.string.sonora_liked_songs_empty), style = ListSubStyle)
+                                }
+                            }
+                        } else {
+                            itemsIndexed(likedTracks, key = { _, track -> track.canonicalId }) { i, track ->
+                                LikedTrackRow(
+                                    track = track,
+                                    onPlay = {
+                                        coordinator.player.setQueue(
+                                            likedTracks.map { it.toPlayableItem() },
+                                            playIndex = i,
+                                            origin = QueueOrigin.Playlist,
+                                        )
+                                    },
+                                    onUnlike = { scope.launch { graph.likedTracks.remove(track.canonicalId) } },
+                                )
+                            }
+                        }
                     } else {
                         itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
                             SongRow(song, coordinator, selection) { coordinator.playLocal(songs, i) }
@@ -1496,11 +1613,60 @@ private fun PlaylistCard(
 @Composable
 private fun playlistDisplay(entry: PlaylistEntry): Triple<String, String, ImageVector> = when (entry) {
     is SmartEntry -> Triple(stringResource(entry.labelRes), stringResource(entry.descRes), entry.icon)
+    is LikedEntry -> Triple(
+        stringResource(Res.string.sonora_liked_songs),
+        pluralStringResource(Res.plurals.n_songs, entry.count, entry.count),
+        Icons.Default.Favorite,
+    )
     is UserEntry -> Triple(
         entry.playlist.name,
-        pluralStringResource(Res.plurals.n_songs, entry.count, entry.count),
+        listOfNotNull(
+            pluralStringResource(Res.plurals.n_songs, entry.count, entry.count),
+            entry.description.takeIf { it.isNotBlank() },
+        ).joinToString(" · "),
         Icons.AutoMirrored.Filled.PlaylistPlay,
     )
+}
+
+@Composable
+private fun IconButtonAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    ActionIcon(icon, label, tint = DesignColors.InkStrong, onClick = onClick)
+}
+
+@Composable
+private fun LikedTrackRow(
+    track: LikedTrack,
+    onPlay: () -> Unit,
+    onUnlike: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPlay)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LibraryThumb(
+            icon = Icons.Default.MusicNote,
+            badge = null,
+            artUrl = track.artworkUrl,
+            modifier = Modifier.a11ySilent(),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = ListTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(track.artist, track.durationText).joinToString(" · ")
+            if (sub.isNotEmpty()) {
+                Text(sub, style = ListSubStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        ActionIcon(
+            Icons.Default.Favorite,
+            stringResource(Res.string.sonora_unlike_track),
+            tint = DesignColors.Accent,
+            onClick = onUnlike,
+        )
+    }
 }
 
 /** The user-playlist overflow menu — rename / delete. Empty for a system playlist (no menu shown). */
@@ -1537,9 +1703,12 @@ internal fun PlaylistNameDialog(
     existingNames: List<String>,
     onDismiss: () -> Unit,
     onConfirm: suspend (String) -> Unit,
+    initialDescription: String? = null,
+    onConfirmWithDescription: (suspend (String, String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(initial) }
+    var description by remember { mutableStateOf(initialDescription.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     val trimmed = name.trim()
     val duplicate = trimmed.isNotEmpty() && existingNames.any { it.equals(trimmed, ignoreCase = true) }
@@ -1550,7 +1719,11 @@ internal fun PlaylistNameDialog(
             busy = true
             scope.launch {
                 try {
-                    onConfirm(trimmed)
+                    if (initialDescription != null && onConfirmWithDescription != null) {
+                        onConfirmWithDescription(trimmed, description.trim())
+                    } else {
+                        onConfirm(trimmed)
+                    }
                     onDismiss()
                 } finally {
                     busy = false
@@ -1569,17 +1742,29 @@ internal fun PlaylistNameDialog(
             TextButton(enabled = canSubmit, onClick = submit) { Text(confirmLabel, color = DesignColors.Accent) }
         },
     ) {
-        AppTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = stringResource(Res.string.playlist_name_hint),
-            autoFocus = true,
-            isError = duplicate,
-            supportingText = if (duplicate) stringResource(Res.string.playlist_name_exists) else null,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        Column {
+            AppTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(Res.string.playlist_name_hint),
+                autoFocus = true,
+                isError = duplicate,
+                supportingText = if (duplicate) stringResource(Res.string.playlist_name_exists) else null,
+                keyboardOptions = KeyboardOptions(imeAction = if (initialDescription != null) ImeAction.Next else ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            if (initialDescription != null) {
+                AppTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = stringResource(Res.string.sonora_playlist_description_hint),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                )
+            }
+        }
     }
 }
 

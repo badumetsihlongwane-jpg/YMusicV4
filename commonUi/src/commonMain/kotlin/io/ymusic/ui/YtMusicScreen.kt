@@ -162,6 +162,12 @@ fun YtMusicScreen(
                 FeedList(
                     session.pager,
                     coordinator,
+                    topContent = if (graph.brand == AppBrand.Sonora && current == YtMusicTab.Home) {
+                        { SonoraHomeHeader(graph, coordinator) }
+                    } else {
+                        null
+                    },
+                    sonoraCards = graph.brand == AppBrand.Sonora && current == YtMusicTab.Home,
                     emptyMessage = stringResource(
                         when (current) {
                             YtMusicTab.Explore -> Res.string.ytmusic_explore_empty
@@ -278,9 +284,23 @@ fun MusicDetailScreen(
             } else {
                 {
                     val title = ready?.pageHeader?.title ?: session.item.title
+                    val headerArtwork = ready?.pageHeader?.thumbs?.takeIf { it.isNotEmpty() } ?: session.item.thumbs
                     PlaylistHeader(
                         title = title,
                         meta = ready?.pageHeader?.subtitleLine1 ?: session.item.subtitleLine1,
+                        artwork = headerArtwork,
+                        onPlayAll = if (videos.isEmpty()) {
+                            null
+                        } else {
+                            {
+                                coordinator.playAll(
+                                    videos,
+                                    startIndex = 0,
+                                    shuffle = false,
+                                    source = ready.queueSource(coordinator.graph.engines, session.url, videos, session.log),
+                                )
+                            }
+                        },
                         onShare = sharePlaylist(session.item, ready?.pageHeader),
                         onShuffle = if (videos.isEmpty()) {
                             null
