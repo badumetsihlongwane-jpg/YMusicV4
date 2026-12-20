@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.filled.StayCurrentPortrait
 import androidx.compose.material.icons.outlined.ClosedCaptionOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Image
@@ -238,6 +240,10 @@ import io.ymusic.ui.resources.rotation_free
 import io.ymusic.ui.resources.rotation_lock_landscape
 import io.ymusic.ui.resources.rotation_lock_portrait
 import io.ymusic.ui.resources.signin_button
+import io.ymusic.ui.resources.sonora_added_to_liked
+import io.ymusic.ui.resources.sonora_like_track
+import io.ymusic.ui.resources.sonora_removed_from_liked
+import io.ymusic.ui.resources.sonora_unlike_track
 import io.ymusic.ui.resources.sound_eq
 import io.ymusic.ui.resources.sponsor_block_excluded
 import io.ymusic.ui.resources.sponsor_block_included
@@ -304,6 +310,11 @@ fun MiniPlayer(
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
 
+    if (DesignColors.isSonora) {
+        SonoraMiniPlayer(coordinator, item, status, progress, surface, onExpand, modifier)
+        return
+    }
+
     val density = LocalDensity.current
     var colH by remember { mutableIntStateOf(0) }
     val tileH = with(density) { if (colH > 0) colH.toDp() else 48.dp }
@@ -365,6 +376,122 @@ fun MiniPlayer(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SonoraMiniPlayer(
+    coordinator: PlaybackCoordinator,
+    item: PlayableItem,
+    status: PlaybackStatus,
+    progress: Progress,
+    surface: (@Composable (Modifier) -> Unit)?,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    val likedTracks by coordinator.graph.likedTracks.tracks.collectAsStateWithLifecycle()
+    val isLiked = remember(likedTracks, item) { coordinator.graph.likedTracks.isLiked(item) }
+    val addedLabel = stringResource(Res.string.sonora_added_to_liked)
+    val removedLabel = stringResource(Res.string.sonora_removed_from_liked)
+    val cardShape = RoundedCornerShape(14.dp)
+
+    SwipeDownDismissBox(
+        onDismiss = {
+            coordinator.player.stop()
+            coordinator.player.clearQueue()
+        },
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+        commitFractionOfHeight = 1f / 3f,
+        restingShadow = false,
+        enabled = platformUsesTouch && !desktopLayoutHole,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(6.dp, cardShape)
+                .clip(cardShape)
+                .background(DesignColors.SurfaceElevated)
+                .border(1.dp, DesignColors.OutlineSoft.copy(alpha = 0.45f), cardShape)
+                .clickable(onClick = onExpand),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MiniArtTile(
+                    coordinator = coordinator,
+                    item = item,
+                    surface = surface,
+                    onExpand = onExpand,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+                    coverOnly = true,
+                    liveTag = true,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        item.displayTitle,
+                        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    PlayerArtistLine(
+                        artistText(item, status),
+                        TextStyle(fontSize = 11.5.sp, color = DesignColors.InkSecondary),
+                        tag = false,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            val nowLiked = coordinator.graph.likedTracks.toggle(item)
+                            snackbar(if (nowLiked) addedLabel else removedLabel)
+                        }
+                    },
+                    modifier = Modifier.size(38.dp).a11yActionLabel(
+                        stringResource(if (isLiked) Res.string.sonora_unlike_track else Res.string.sonora_like_track),
+                    ),
+                ) {
+                    Icon(
+                        if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                        null,
+                        tint = if (isLiked) DesignColors.Accent else DesignColors.InkSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { coordinator.player.togglePlay() },
+                    modifier = Modifier.size(40.dp).a11yActionLabel(
+                        stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
+                    ),
+                ) {
+                    Icon(
+                        if (status.showsPause()) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        null,
+                        tint = DesignColors.InkStrong,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                val liveLocked = LocalLiveLocked.current
+                IconButton(
+                    onClick = { coordinator.player.skipNext() },
+                    enabled = !liveLocked,
+                    modifier = Modifier.size(38.dp).a11yActionLabel(stringResource(Res.string.cd_next)),
+                ) {
+                    Icon(
+                        Icons.Default.SkipNext,
+                        null,
+                        tint = DesignColors.InkMuted.lockedAlpha(liveLocked),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            MiniProgress({ progress }, Modifier.fillMaxWidth().height(2.5.dp))
         }
     }
 }

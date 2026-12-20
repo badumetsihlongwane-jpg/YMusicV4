@@ -189,36 +189,36 @@ private val SonoraLightDesignColors = LightDesignColors.copy(
 
 private val SonoraDarkDesignColors = DarkDesignColors.copy(
     Accent = SonoraAccent,
-    InkStrong = Color(0xFFF4F6F0),
-    Ink = Color(0xFFE3E8DF),
-    InkMuted = Color(0xFFC2CBBE),
-    InkSoft = Color(0xFFA8B2A3),
-    InkSecondary = Color(0xFF8B9687),
-    InkFaint = Color(0xFF707C6C),
-    Placeholder = Color(0xFF343E35),
-    PlaceholderDim = Color(0xFF2D372E),
+    InkStrong = Color(0xFFF5F7F2),
+    Ink = Color(0xFFE6ECE2),
+    InkMuted = Color(0xFFC4CEC0),
+    InkSoft = Color(0xFFA8B3A4),
+    InkSecondary = Color(0xFF8C9788),
+    InkFaint = Color(0xFF6F7B6C),
+    Placeholder = Color(0xFF2B342C),
+    PlaceholderDim = Color(0xFF232B24),
     PlaceholderIcon = Color(0xFF87937E),
-    StackNear = Color(0xFF303A31),
-    StackFar = Color(0xFF273128),
-    StackTab = Color(0xFF303A31),
-    Outline = Color(0xFF566253),
-    OutlineSoft = Color(0xFF465144),
-    Divider = Color(0xFF242D25),
-    DividerMini = Color(0xFF29332A),
-    Surface = Color(0xFF121712),
-    SurfaceDim = Color(0xFF191F19),
-    SurfaceElevated = Color(0xFF1D251D),
-    SettingsCard = Color(0xFF202820),
-    FieldPill = Color(0xFF252F25),
-    OnAccent = Color(0xFF17200F),
+    StackNear = Color(0xFF283129),
+    StackFar = Color(0xFF202821),
+    StackTab = Color(0xFF2A332B),
+    Outline = Color(0xFF4C584A),
+    OutlineSoft = Color(0xFF394338),
+    Divider = Color(0xFF1F2720),
+    DividerMini = Color(0xFF252E26),
+    Surface = Color(0xFF0E110F),
+    SurfaceDim = Color(0xFF151A16),
+    SurfaceElevated = Color(0xFF1C231D),
+    SettingsCard = Color(0xFF1A211B),
+    FieldPill = Color(0xFF242D25),
+    OnAccent = Color(0xFF10170A),
     isSonora = true,
 )
 
 private val SonoraAmoledDesignColors = SonoraDarkDesignColors.copy(
     Surface = Color.Black,
     SurfaceDim = Color.Black,
-    SurfaceElevated = Color.Black,
-    SettingsCard = Color.Black,
+    SurfaceElevated = Color(0xFF121612),
+    SettingsCard = Color(0xFF0D100D),
 )
 
 private val SonoraTypography = Typography().let { base ->
@@ -226,29 +226,49 @@ private val SonoraTypography = Typography().let { base ->
         displayLarge = base.displayLarge.copy(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-1.5).sp,
+            letterSpacing = (-1.2).sp,
         ),
         headlineLarge = base.headlineLarge.copy(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.5).sp,
         ),
+        headlineMedium = base.headlineMedium.copy(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+        ),
         titleLarge = base.titleLarge.copy(
             fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
+        ),
+        titleMedium = base.titleMedium.copy(
+            fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.SemiBold,
+        ),
+        bodyLarge = base.bodyLarge.copy(
+            fontFamily = FontFamily.SansSerif,
+        ),
+        bodyMedium = base.bodyMedium.copy(
+            fontFamily = FontFamily.SansSerif,
         ),
         labelLarge = base.labelLarge.copy(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.SemiBold,
         ),
+        labelMedium = base.labelMedium.copy(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Medium,
+        ),
     )
 }
 
-/** [AppSettings.theme] value → whether the UI is dark; "" follows the system. */
-fun isDarkTheme(theme: String, systemDark: Boolean): Boolean = when (theme) {
+/** [AppSettings.theme] value → whether the UI is dark; "" follows the system (or dark-first for SONORA). */
+fun isDarkTheme(theme: String, systemDark: Boolean, brand: AppBrand = AppBrand.YMusic): Boolean = when (theme) {
     "light" -> false
     "dark", "amoled" -> true
-    else -> systemDark
+    else -> if (brand == AppBrand.Sonora) true else systemDark
 }
 
 /** [AppSettings.themeAccent] value (`RRGGBB`) → its color; malformed input uses the brand default. */
@@ -314,16 +334,16 @@ fun designPaletteFor(
 ): DesignPalette {
     val base = when {
         brand == AppBrand.Sonora && theme == "amoled" -> SonoraAmoledDesignColors
-        brand == AppBrand.Sonora && isDarkTheme(theme, systemDark) -> SonoraDarkDesignColors
+        brand == AppBrand.Sonora && isDarkTheme(theme, systemDark, brand) -> SonoraDarkDesignColors
         brand == AppBrand.Sonora -> SonoraLightDesignColors
         theme == "amoled" -> AmoledDesignColors
-        isDarkTheme(theme, systemDark) -> DarkDesignColors
+        isDarkTheme(theme, systemDark, brand) -> DarkDesignColors
         else -> LightDesignColors
     }
     val accent = if (accentHex.isBlank()) base.Accent else accentColorOf(accentHex, brand)
     val onAccent = when {
         brand != AppBrand.Sonora -> base.OnAccent
-        accent.luminance() > MaxAccentLuminance -> Color(0xFF17200F)
+        accent.luminance() > MaxAccentLuminance -> Color(0xFF10170A)
         else -> Color.White
     }
     return if (accent == base.Accent && onAccent == base.OnAccent) base else base.copy(Accent = accent, OnAccent = onAccent)

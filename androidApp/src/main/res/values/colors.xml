@@ -5,6 +5,6 @@
     <!-- commonUi DesignColors.Surface (Light / Dark) — keep in sync: the splash and window background must
          equal the first Compose frame's ground or the launch flashes a colour change. -->
     <color name="app_surface">#FFF7F8F3</color>
-    <color name="app_surface_dark">#FF121712</color>
-    <color name="sonora_icon_background">#FF121712</color>
+    <color name="app_surface_dark">#FF0E110F</color>
+    <color name="sonora_icon_background">#FF0E110F</color>
 </resources>

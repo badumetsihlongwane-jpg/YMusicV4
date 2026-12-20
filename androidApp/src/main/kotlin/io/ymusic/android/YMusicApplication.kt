@@ -329,7 +329,7 @@ class YMusicApplication : Application() {
                         when (theme) {
                             "light" -> UiModeManager.MODE_NIGHT_NO
                             "dark", "amoled" -> UiModeManager.MODE_NIGHT_YES
-                            else -> UiModeManager.MODE_NIGHT_AUTO
+                            else -> UiModeManager.MODE_NIGHT_YES
                         },
                     )
                 }

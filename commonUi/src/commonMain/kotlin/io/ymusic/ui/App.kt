@@ -152,6 +152,7 @@ import io.ymusic.ui.resources.section_settings
 import io.ymusic.ui.resources.section_telegram
 import io.ymusic.ui.resources.section_yt_music
 import io.ymusic.ui.resources.signin_button
+import io.ymusic.ui.resources.sonora_app_name
 import io.ymusic.ui.resources.tab_account_library
 import io.ymusic.ui.resources.tab_home
 import io.ymusic.ui.resources.tab_music
@@ -224,7 +225,8 @@ private val ResumableSections = setOf(AppSection.Discover, AppSection.Library, A
 @Composable
 fun rememberStartSection(graph: AppGraph): androidx.compose.runtime.MutableState<AppSection> = rememberSaveable {
     val saved = graph.settings.flow(AppSettings.lastSection).value
-    mutableStateOf(ResumableSections.firstOrNull { it.key == saved } ?: AppSection.Discover)
+    val fallback = if (graph.brand == AppBrand.Sonora) AppSection.YtMusic else AppSection.Discover
+    mutableStateOf(ResumableSections.firstOrNull { it.key == saved } ?: fallback)
 }
 
 /** [sectionState] hoisted for tests and for shells that deep-link from platform surfaces (a
@@ -405,10 +407,7 @@ private fun AppRoot(
         var discoverTab by rememberSaveable {
             val saved = graph.settings.flow(AppSettings.lastDiscoverTab).value
             // Trending music on a fresh install — Home stays empty until YouTube has watch history.
-            mutableStateOf(
-                discoverTabs.firstOrNull { it.key == saved }
-                    ?: if (graph.brand == AppBrand.Sonora) DiscoverTab.Home else DiscoverTab.Music,
-            )
+            mutableStateOf(discoverTabs.firstOrNull { it.key == saved } ?: DiscoverTab.Music)
         }
         LaunchedEffect(discoverTab) { graph.settings.put(AppSettings.lastDiscoverTab, discoverTab.key) }
         // Live swipe progress (−1..1) so the Discover underline tracks the drag, not just the commit.
@@ -949,9 +948,10 @@ private fun AppRoot(
         // folder, playlist or album) steps up one level. A lateral section with nothing left to unwind
         // steps back to Discover — which restores its own retained stack — and only from Discover's
         // root is back left to the OS to exit the app.
+        val homeSection = if (graph.brand == AppBrand.Sonora) AppSection.YtMusic else AppSection.Discover
         val nestedBack = remember { NestedBackStack() }
         val backEnabled = drawer.isOpen || nowPlayingOpen || layers.isNotEmpty() || nestedBack.active ||
-            section != AppSection.Discover
+            section != homeSection
         val onBack: () -> Unit = {
             val top = layers.lastOrNull()
             when {
@@ -965,7 +965,7 @@ private fun AppRoot(
                 top is AppLayer.Verify && top.state.canGoBack -> top.state.goBack()
                 layers.isNotEmpty() -> popLayer()
                 nestedBack.active -> nestedBack.back()
-                else -> onSection(AppSection.Discover)
+                else -> onSection(homeSection)
             }
         }
         PlatformBackHandler(enabled = backEnabled, onBack = onBack)
@@ -1194,7 +1194,11 @@ private fun AppRoot(
                                             ) {
                                                 DesignAppBar(
                                                     title = stringResource(
-                                                        if (section == AppSection.Discover) discoverTab.label else section.label,
+                                                        when {
+                                                            section == AppSection.Discover -> discoverTab.label
+                                                            graph.brand == AppBrand.Sonora && section == AppSection.YtMusic -> Res.string.sonora_app_name
+                                                            else -> section.label
+                                                        },
                                                     ),
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
@@ -1416,13 +1420,13 @@ private fun AppRoot(
                                                     mini(Modifier.fillMaxWidth())
                                                     SonoraBottomNavigation(
                                                         section = section,
-                                                        searchOpen = section == AppSection.YtMusic && layers.any { it is AppLayer.Search },
+                                                        searchOpen = layers.lastOrNull() is AppLayer.Search ||
+                                                            layers.lastOrNull() is AppLayer.LibrarySearch,
                                                         onHome = {
                                                             graph.pip.nowPlayingOpen.value = false
                                                             nowPlayingPeeking = false
-                                                            sectionLayers[AppSection.Discover]?.clear()
-                                                            discoverTab = DiscoverTab.Home
-                                                            openSection(AppSection.Discover)
+                                                            sectionLayers[AppSection.YtMusic]?.clear()
+                                                            openSection(AppSection.YtMusic)
                                                         },
                                                         onSearch = openSonoraSearch,
                                                         onLibrary = { openLibraryRoot() },
@@ -1507,7 +1511,18 @@ private fun AppRoot(
             }
             // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
             Box(Modifier.fillMaxSize()) {
-                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
+                val snackbarLift = if (nowPlayingOpen) {
+                    0.dp
+                } else {
+                    with(LocalDensity.current) {
+                        miniHeightPx.toDp() +
+                            if (graph.brand == AppBrand.Sonora && platformUsesTouch && !usesRail) {
+                                bottomNavigationHeightPx.toDp()
+                            } else {
+                                0.dp
+                            }
+                    }
+                }
                 SnackbarHost(
                     snackbarHostState,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
