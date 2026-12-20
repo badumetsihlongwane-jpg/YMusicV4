@@ -80,6 +80,12 @@ object AppSettings {
     /** The accent color as `RRGGBB`; empty = the default orange. */
     val themeAccent = StringSetting("theme.accent", "")
 
+    /** User-selected SONORA favorite genre ids for personalized discovery & Home ranking. */
+    val sonoraGenres = StringSetSetting("sonora.genres")
+
+    /** SONORA lyrics/captions lookahead preview window in seconds (0 = off, default 10s). */
+    val sonoraLyricsLookaheadSec = IntSetting("sonora.lyricsLookaheadSec", 10)
+
     /**
      * Whether the media SESSION metadata carries artwork — what the lock screen / system media
      * controls show (the app's own notification always carries the art). The v4 form of legacy's

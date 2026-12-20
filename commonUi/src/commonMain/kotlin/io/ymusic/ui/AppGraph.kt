@@ -24,8 +24,10 @@ import io.ymusic.sonora.music.MusicProvider
 import io.ymusic.sonora.music.MusicRepository
 import io.ymusic.sonora.music.PlaybackController
 import io.ymusic.sonora.music.SonoraLikedStore
+import io.ymusic.sonora.music.SonoraLyricsRepository
 import io.ymusic.sonora.music.SonoraPlaybackController
 import io.ymusic.sonora.music.SonoraPlaylistMetadataStore
+import io.ymusic.sonora.music.SonoraTasteStore
 import io.ymusic.sonora.music.SourceResolver
 import io.ymusic.sonora.music.UnifiedMusicRepository
 import io.ymusic.sonora.music.YouTubeMusicSource
@@ -342,6 +344,16 @@ class AppGraph(
     internal val scans by lazy { ScanController(processScope, logger?.fork("library-scan")) }
 
     val likedTracks by lazy { SonoraLikedStore(settings, logger?.fork("sonora-liked")) }
+
+    val tasteStore by lazy { SonoraTasteStore(settings) }
+
+    val lyricsRepository by lazy {
+        SonoraLyricsRepository(
+            httpClient = engines.httpClient,
+            player = player,
+            logger = logger?.fork("sonora-lyrics"),
+        )
+    }
 
     val playlistMetadata by lazy { SonoraPlaylistMetadataStore(settings, logger?.fork("sonora-playlist-meta")) }
 

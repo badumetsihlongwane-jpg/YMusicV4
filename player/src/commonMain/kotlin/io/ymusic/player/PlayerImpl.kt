@@ -469,6 +469,9 @@ internal class PlayerImpl(
     override fun selectCaption(languageCode: String?) =
         pushConfig(currentConfig.copy(preferCaptionLanguage = (languageCode ?: PlaybackConfig.UNDETERMINED_LANGUAGE) to nextSeq()))
 
+    override suspend fun requestPlayerResponse(videoId: String): String? =
+        ytEngine?.requestPlayerResponse(videoId)
+
     override fun setCaptionVisible(visible: Boolean) = pushConfig(currentConfig.copy(captionVisible = visible))
 
     override fun setScaleMode(mode: ScaleMode) = pushConfig(currentConfig.copy(scaleMode = mode))

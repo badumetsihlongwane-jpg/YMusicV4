@@ -128,6 +128,9 @@ interface Player {
 
     fun seekTo(positionMs: Long)
 
+    /** Cached YouTube `/player` JSON for [videoId] from the active YouTube engine, or null if unavailable. */
+    suspend fun requestPlayerResponse(videoId: String): String? = null
+
     /**
      * Arm SponsorBlock skips for [item]. Ranges shorter than 1 s are dropped. The skip loop only
      * fires while [item] is still the current queue item.

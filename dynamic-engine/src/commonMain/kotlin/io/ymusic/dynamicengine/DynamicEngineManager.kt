@@ -76,6 +76,9 @@ class DynamicEngineManager(
     private val stintLog = logger?.fork("engine-stint")
     private val mgrLog = logger?.fork("engine-manager")
 
+    /** Shared HTTP client used by the engine (same connection pool & disk cache). */
+    val httpClient: KmpHttpClient get() = client
+
     /** Hosts remote boots so a timed-out (orphaned) one outlives its caller; cancelled on [close]. */
     private val bootScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
