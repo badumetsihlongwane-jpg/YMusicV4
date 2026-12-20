@@ -19,6 +19,16 @@ import io.ymusic.settings.SettingsStore
 import io.ymusic.settings.flow
 import io.ymusic.settings.mapState
 import io.ymusic.settings.put
+import io.ymusic.sonora.music.LocalMusicSource
+import io.ymusic.sonora.music.MusicProvider
+import io.ymusic.sonora.music.MusicRepository
+import io.ymusic.sonora.music.PlaybackController
+import io.ymusic.sonora.music.SonoraLikedStore
+import io.ymusic.sonora.music.SonoraPlaybackController
+import io.ymusic.sonora.music.SonoraPlaylistMetadataStore
+import io.ymusic.sonora.music.SourceResolver
+import io.ymusic.sonora.music.UnifiedMusicRepository
+import io.ymusic.sonora.music.YouTubeMusicSource
 import io.ymusic.ui.playhistory.PlayAgainRecorder
 import io.ymusic.ui.playhistory.PlayHistoryStore
 import io.ymusic.ui.sponsorblock.InMemorySponsorBlockStore
@@ -330,6 +340,30 @@ class AppGraph(
 
     /** Library scans, one per process so a scan outlives the screen and the activity that started it. */
     internal val scans by lazy { ScanController(processScope, logger?.fork("library-scan")) }
+
+    val likedTracks by lazy { SonoraLikedStore(settings, logger?.fork("sonora-liked")) }
+
+    val playlistMetadata by lazy { SonoraPlaylistMetadataStore(settings, logger?.fork("sonora-playlist-meta")) }
+
+    val sourceResolver by lazy {
+        val map = buildMap {
+            mediaStore?.let { put(MusicProvider.LOCAL, LocalMusicSource(it)) }
+            put(MusicProvider.YOUTUBE_MUSIC, YouTubeMusicSource(engines, logger))
+        }
+        SourceResolver(sources = map, preferLocal = true)
+    }
+
+    val musicRepository: MusicRepository by lazy {
+        val list = buildList {
+            mediaStore?.let { add(LocalMusicSource(it)) }
+            add(YouTubeMusicSource(engines, logger))
+        }
+        UnifiedMusicRepository(sources = list, mediaStore = mediaStore, logger = logger?.fork("sonora-music"))
+    }
+
+    val sonoraPlayback: PlaybackController by lazy {
+        SonoraPlaybackController(player = player, resolver = sourceResolver)
+    }
 
     /**
      * Applies a folder pick whose caller is gone: Android killed the process (or the screen) while the picker
