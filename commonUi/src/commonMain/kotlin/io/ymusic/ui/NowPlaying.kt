@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -245,7 +244,6 @@ import io.ymusic.ui.resources.rotation_lock_portrait
 import io.ymusic.ui.resources.signin_button
 import io.ymusic.ui.resources.sonora_added_to_liked
 import io.ymusic.ui.resources.sonora_like_track
-import io.ymusic.ui.resources.sonora_lyrics_unavailable
 import io.ymusic.ui.resources.sonora_now_playing_lyrics
 import io.ymusic.ui.resources.sonora_now_playing_player
 import io.ymusic.ui.resources.sonora_now_playing_queue
@@ -431,15 +429,21 @@ private fun SonoraMiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MiniArtTile(
-                    coordinator = coordinator,
-                    item = item,
-                    surface = surface,
-                    onExpand = onExpand,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
-                    coverOnly = true,
-                    liveTag = true,
-                )
+                Box(Modifier.size(44.dp)) {
+                    MiniArtTile(
+                        coordinator = coordinator,
+                        item = item,
+                        surface = surface,
+                        onExpand = onExpand,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                        coverOnly = true,
+                        liveTag = true,
+                    )
+                    SonoraMiniWaveBadge(
+                        coordinator.player,
+                        Modifier.align(Alignment.BottomEnd).padding(3.dp),
+                    )
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.displayTitle,
@@ -621,7 +625,7 @@ fun NowPlayingScreen(
             val toggleFullscreen = { fullscreen = !fullscreen }
             val toggleQueue = { queueShown = !queueShown }
             when {
-                platformUsesTouch && graph.brand == AppBrand.Sonora && audioOnly && !fullscreen -> SonoraAudioNowPlaying(
+                graph.brand == AppBrand.Sonora && audioOnly && !fullscreen -> SonoraAudioNowPlaying(
                     graph,
                     coordinator,
                     onClose,
@@ -760,7 +764,7 @@ private fun currentDetails(video: PlayableItem.YtMedia?, status: PlaybackStatus)
 /** The current item's artist line. A YouTube video's opens its channel — from the queue item, or
  *  once the player response names it. */
 @Composable
-private fun ArtistLine(current: PlayableItem?, status: PlaybackStatus, style: TextStyle, modifier: Modifier) {
+internal fun ArtistLine(current: PlayableItem?, status: PlaybackStatus, style: TextStyle, modifier: Modifier) {
     val text = artistText(current, status) ?: return
     val video = current as? PlayableItem.YtMedia
     val url = video?.channelUrl ?: currentDetails(video, status)?.channelUrl
@@ -1022,9 +1026,25 @@ private fun SonoraAudioNowPlaying(
     val status by player.status.collectAsStateWithLifecycle()
     val progress by player.progress.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
+    val captions by player.captions.collectAsStateWithLifecycle()
+    val liveCaptionLines by player.captionLines.collectAsStateWithLifecycle()
     val current = queue.currentItem
     val live = rememberLiveRoomView(graph)
     val artUrl = current?.displayThumbnailUrl
+    val lyricsState = rememberSonoraLyricsState(graph, current, captions.selectedLanguage)
+    val autoTrack = remember(lyricsState.bundle) {
+        lyricsState.bundle.resolve(io.ymusic.sonora.music.LyricsPreference.AUTO)
+    }
+    val hasLyrics = autoTrack != null && !autoTrack.isEmpty || liveCaptionLines.isNotEmpty()
+    val previewLine = remember(autoTrack, progress.positionMs, liveCaptionLines) {
+        val timed = autoTrack?.lines.orEmpty()
+        if (timed.isNotEmpty()) {
+            val win = io.ymusic.sonora.music.SonoraLyricsParser.computeLookaheadWindow(timed, progress.positionMs, 10_000L)
+            win.activeLine?.text ?: win.upcoming.firstOrNull()?.line?.text
+        } else {
+            liveCaptionLines.lastOrNull()?.text
+        }
+    }
 
     Box(
         Modifier
@@ -1062,14 +1082,21 @@ private fun SonoraAudioNowPlaying(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.navigationBars),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlayerTopBar(
                 coordinator = coordinator,
                 onClose = onClose,
-                onLyrics = null,
+                onLyrics = {
+                    activeTab = if (activeTab == SonoraPlayerTab.Lyrics) {
+                        SonoraPlayerTab.Player
+                    } else {
+                        SonoraPlayerTab.Lyrics
+                    }
+                },
                 background = Color.Transparent,
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
                 when (activeTab) {
                     SonoraPlayerTab.Player -> SonoraPlayerMainPane(
                         graph = graph,
@@ -1079,13 +1106,18 @@ private fun SonoraAudioNowPlaying(
                         progress = progress,
                         queue = queue,
                         live = live,
+                        hasLyrics = hasLyrics,
+                        previewLine = previewLine,
+                        onOpenLyrics = { activeTab = SonoraPlayerTab.Lyrics },
                     )
-                    SonoraPlayerTab.Lyrics -> SonoraLyricsPane(
+                    SonoraPlayerTab.Lyrics -> SonoraLyricsPaneView(
                         graph = graph,
                         coordinator = coordinator,
                         current = current,
                         progress = progress,
                         status = status,
+                        loadState = lyricsState,
+                        onSwitchToPlayer = { activeTab = SonoraPlayerTab.Player },
                     )
                     SonoraPlayerTab.Queue -> SonoraQueuePane(
                         coordinator = coordinator,
@@ -1097,11 +1129,13 @@ private fun SonoraAudioNowPlaying(
                     PlaybackErrorText(graph, it, overlayVisible = false, controlsStrip = 16.dp)
                 }
             }
-            SonoraPlayerModeBar(
-                activeTab = activeTab,
-                queueCount = queue.displayTotal,
-                onSelect = { activeTab = it },
-            )
+            Box(Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                SonoraPlayerModeBar(
+                    activeTab = activeTab,
+                    queueCount = queue.displayTotal,
+                    onSelect = { activeTab = it },
+                )
+            }
         }
         live?.let { LiveRoomDialogs(it) }
     }
@@ -1116,6 +1150,9 @@ private fun SonoraPlayerMainPane(
     progress: Progress,
     queue: QueueState,
     live: LiveRoomView?,
+    hasLyrics: Boolean,
+    previewLine: String?,
+    onOpenLyrics: () -> Unit,
 ) {
     val player = coordinator.player
     val scope = rememberCoroutineScope()
@@ -1134,7 +1171,7 @@ private fun SonoraPlayerMainPane(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).weight(1f, fill = false),
             contentAlignment = Alignment.Center,
         ) {
-            val side = minOf(maxWidth, maxHeight, 336.dp).coerceAtLeast(180.dp)
+            val side = minOf(maxWidth, maxHeight, 310.dp).coerceAtLeast(160.dp)
             val artShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
@@ -1167,6 +1204,15 @@ private fun SonoraPlayerMainPane(
                 live?.let { LiveListeners(it, Modifier.align(Alignment.TopStart)) }
             }
         }
+
+        // Live PCM audio wave visualizer with integrated one-tap switch to Lyrics / Captions.
+        SonoraLiveWaveStrip(
+            player = player,
+            hasLyrics = hasLyrics,
+            previewLine = previewLine,
+            onOpenLyrics = onOpenLyrics,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+        )
 
         Column(Modifier.fillMaxWidth()) {
             Row(
@@ -1308,93 +1354,6 @@ private fun SonoraTransportRow(
                 onClick = { player.setLoopMode(loopMode.cycled()) },
             )
         }
-    }
-}
-
-@Composable
-private fun SonoraLyricsPane(
-    graph: AppGraph,
-    coordinator: PlaybackCoordinator,
-    current: PlayableItem?,
-    progress: Progress,
-    status: PlaybackStatus,
-) {
-    val player = coordinator.player
-    val lines by player.captionLines.collectAsStateWithLifecycle()
-    val captions by player.captions.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
-    val currentLine = lines.lastOrNull()?.id
-    LaunchedEffect(currentLine) {
-        val index = lines.indexOfFirst { it.id == currentLine }
-        if (index >= 0) listState.animateScrollToItem(index)
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))) {
-                ArtImage(current?.displayThumbnailUrl, RoundedCornerShape(8.dp)) {
-                    ThumbPlaceholder(Icons.Outlined.MusicNote, 18.dp)
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    current?.displayTitle.orEmpty(),
-                    color = DesignColors.InkStrong,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                ArtistLine(current, status, TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary), Modifier)
-            }
-            CaptionToggle(player, graph.settings, offTint = DesignColors.InkSecondary)
-        }
-        HorizontalDivider(color = DesignColors.Divider, modifier = Modifier.padding(horizontal = 16.dp))
-        if (lines.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(
-                        if (captions.tracks.isEmpty()) Icons.Outlined.Lyrics else Icons.Outlined.ClosedCaptionOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp),
-                        tint = DesignColors.Accent,
-                    )
-                    Text(
-                        stringResource(
-                            if (captions.tracks.isEmpty()) Res.string.sonora_lyrics_unavailable else Res.string.captions_off,
-                        ),
-                        color = DesignColors.InkSecondary,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                items(lines, key = { it.id }) { line ->
-                    val active = line.id == currentLine
-                    Text(
-                        line.text,
-                        color = if (active) DesignColors.Accent else DesignColors.InkMuted,
-                        fontSize = if (active) 26.sp else 19.sp,
-                        lineHeight = if (active) 34.sp else 27.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.fillMaxWidth().animateItem(),
-                    )
-                }
-            }
-        }
-        SeekBar(player, progress)
-        TransportRow(coordinator, status.showsPause(), playSize = 54.dp)
     }
 }
 
@@ -2111,7 +2070,7 @@ private fun BoxScope.PlayerCaptionOverlay(
  * captions are on. Picking a language turns captions on and selects it; Off hides them.
  */
 @Composable
-private fun CaptionToggle(
+internal fun CaptionToggle(
     player: io.ymusic.player.Player,
     settings: SettingsStore,
     offTint: Color,
@@ -2805,7 +2764,7 @@ private fun lyricsSearchUrl(item: PlayableItem): String {
 
 /** 3dp track, orange fill, 13dp orange thumb; the m:ss / h:mm:ss labels underneath. */
 @Composable
-private fun SeekBar(player: io.ymusic.player.Player, progress: Progress) {
+internal fun SeekBar(player: io.ymusic.player.Player, progress: Progress) {
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val labelProgress = (scrubMs?.let { progress.copy(positionMs = it) } ?: progress).liveShown()
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
@@ -2915,7 +2874,7 @@ private const val SEEK_KEY_STEP_MS = 5_000L
 /** rewind · prev · [play circle] · next · forward. Dark-on-white by default; the video overlay
  *  passes white glyphs on a translucent play circle. */
 @Composable
-private fun TransportRow(
+internal fun TransportRow(
     coordinator: PlaybackCoordinator,
     playing: Boolean,
     iconTint: Color = DesignColors.InkStrong,

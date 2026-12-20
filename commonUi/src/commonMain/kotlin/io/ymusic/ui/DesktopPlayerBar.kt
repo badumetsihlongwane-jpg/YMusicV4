@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,6 +67,7 @@ import io.ymusic.ui.resources.cd_shuffle
 import io.ymusic.ui.resources.menu_speed_pitch
 import io.ymusic.ui.resources.sonora_added_to_liked
 import io.ymusic.ui.resources.sonora_like_track
+import io.ymusic.ui.resources.sonora_now_playing_lyrics
 import io.ymusic.ui.resources.sonora_removed_from_liked
 import io.ymusic.ui.resources.sonora_unlike_track
 import io.ymusic.ui.resources.sound_eq
@@ -168,14 +170,22 @@ private fun BarNowPlaying(
             horizontalArrangement = Arrangement.spacedBy(if (DesignColors.isSonora) 12.dp else DesignSpacing.Space8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MiniArtTile(
-                coordinator,
-                item,
-                surface,
-                onExpand,
-                Modifier.size(artSize).clip(artShape),
-                coverOnly = true,
-            )
+            Box(Modifier.size(artSize)) {
+                MiniArtTile(
+                    coordinator,
+                    item,
+                    surface,
+                    onExpand,
+                    Modifier.matchParentSize().clip(artShape),
+                    coverOnly = true,
+                )
+                if (DesignColors.isSonora) {
+                    SonoraMiniWaveBadge(
+                        coordinator.player,
+                        Modifier.align(Alignment.BottomEnd).padding(3.dp),
+                    )
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     item.displayTitle,
@@ -307,6 +317,13 @@ private fun BarSideControls(coordinator: PlaybackCoordinator, sleep: Boolean, on
     var speedOpen by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (DesignColors.isSonora) {
+            ActionIcon(
+                Icons.Outlined.Lyrics,
+                stringResource(Res.string.sonora_now_playing_lyrics),
+                iconSize = 19.dp,
+                tint = DesignColors.InkMuted,
+                onClick = onExpand,
+            )
             ActionIcon(
                 Icons.Default.OpenInFull,
                 stringResource(Res.string.cd_expand),

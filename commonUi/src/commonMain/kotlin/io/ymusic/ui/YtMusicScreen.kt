@@ -52,6 +52,7 @@ import io.ymusic.dynamicengine.yt.extractMusicNewReleases
 import io.ymusic.settings.AppSettings
 import io.ymusic.settings.flow
 import io.ymusic.settings.put
+import io.ymusic.sonora.music.SonoraRecommender
 import io.ymusic.ui.resources.Res
 import io.ymusic.ui.resources.detail_playlist
 import io.ymusic.ui.resources.play_all
@@ -149,11 +150,28 @@ fun YtMusicScreen(
                 val session = remember(current, localeEpoch) {
                     sessions.getOrPut(current) {
                         val log = graph.logger?.fork("YtMusic" + current.name)
+                        suspend fun personalizedHome(continuation: String?, refresh: Boolean) =
+                            graph.engines.extractMusicHome(continuation, log, refresh = refresh).let { page ->
+                                if (graph.brand != AppBrand.Sonora || continuation != null) {
+                                    page
+                                } else {
+                                    val topYt = runCatching { graph.playHistory?.youtubeTopChart(limit = 30).orEmpty() }.getOrDefault(emptyList())
+                                    val localArtists = runCatching {
+                                        graph.mediaStore?.allItems().orEmpty().mapNotNull { it.artist?.takeIf(String::isNotBlank) }.distinct().take(40)
+                                    }.getOrDefault(emptyList())
+                                    val profile = graph.tasteStore.buildProfile(
+                                        likedTracks = graph.likedTracks.tracks.value,
+                                        topYoutubeTracks = topYt,
+                                        localArtists = localArtists,
+                                    )
+                                    SonoraRecommender.personalizeFeedPage(page, profile)
+                                }
+                            }
                         FeedSession(
                             scope,
                             log,
                             reloadFetch = if (current == YtMusicTab.Home) {
-                                { continuation -> graph.engines.extractMusicHome(continuation, log, refresh = true) }
+                                { continuation -> personalizedHome(continuation, refresh = true) }
                             } else {
                                 null
                             },
@@ -163,7 +181,7 @@ fun YtMusicScreen(
                                 YtMusicTab.NewReleases -> graph.engines.extractMusicNewReleases(continuation, log)
                                 YtMusicTab.Charts -> graph.engines.extractMusicCharts(continuation, log)
                                 YtMusicTab.Library -> graph.engines.extractMusicLibrary(continuation, log)
-                                else -> graph.engines.extractMusicHome(continuation, log)
+                                else -> personalizedHome(continuation, refresh = false)
                             }
                         }.also { it.pager.refresh() }
                     }
