@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -168,20 +170,22 @@ fun SectionHeader(
         modifier.fillMaxWidth().padding(
             start = DesignSpacing.MarginCompact,
             end = DesignSpacing.MarginCompact,
-            top = DesignSpacing.Space16,
-            bottom = DesignSpacing.Space8,
+            top = if (DesignColors.isSonora) 20.dp else DesignSpacing.Space16,
+            bottom = if (DesignColors.isSonora) 10.dp else DesignSpacing.Space8,
         ),
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The scanning anchor: a small accent tick before the title — the same accent the tab
-        // underline uses — so a section boundary registers in peripheral vision while scrolling,
-        // where a bold-only title blends into the item titles around it.
-        Box(
-            Modifier
-                .size(width = 4.dp, height = 16.dp)
-                .background(DesignColors.Accent, RoundedCornerShape(2.dp)),
-        )
+        if (!DesignColors.isSonora) {
+            // The scanning anchor: a small accent tick before the title — the same accent the tab
+            // underline uses — so a section boundary registers in peripheral vision while scrolling,
+            // where a bold-only title blends into the item titles around it.
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 16.dp)
+                    .background(DesignColors.Accent, RoundedCornerShape(2.dp)),
+            )
+        }
         if (header != null && header.iconThumbs.isNotEmpty()) {
             Box(
                 Modifier.size(26.dp).clip(CircleShape),
@@ -194,9 +198,16 @@ fun SectionHeader(
         }
         Text(
             sectionTitle(header),
-            // A step above the 13.5sp item titles — with the tick, what makes headers land at a
-            // glance rather than reading as another row of metadata.
-            style = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink),
+            style = if (DesignColors.isSonora) {
+                TextStyle(
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                    color = DesignColors.InkStrong,
+                )
+            } else {
+                TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink)
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = true).semantics { heading() },
@@ -263,6 +274,10 @@ fun FeedListItem(
     wide: Boolean = false,
     compactTitle: Boolean = false,
 ) {
+    if (DesignColors.isSonora) {
+        SonoraFeedListRow(item, actions, onClick, modifier)
+        return
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -311,6 +326,10 @@ fun FeedGridCard(
     modifier: Modifier = Modifier,
     inset: Dp = GRID_CARD_INSET,
 ) {
+    if (DesignColors.isSonora) {
+        SonoraFeedGridCard(item, actions, onClick, modifier, inset)
+        return
+    }
     if (item.kind == YtFeedItem.KIND_CHANNEL) {
         ChannelGridCard(item, actions, onClick, modifier, inset)
         return
@@ -417,6 +436,190 @@ private fun ChannelGridCard(
             }
         }
         if (actions.entries.isNotEmpty()) MoreMenu(actions, Modifier.align(Alignment.TopEnd), inFocusableItem = onClick != null)
+    }
+}
+
+@Composable
+private fun SonoraFeedListRow(
+    item: YtFeedItem,
+    actions: ItemActions,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val isArtist = item.kind == YtFeedItem.KIND_CHANNEL
+    val thumbShape = if (isArtist) CircleShape else RoundedCornerShape(10.dp)
+    val offline = isAvailableOffline(item)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .a11yRowLabel(feedItemLabel(item))
+            .padding(start = 16.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(thumbShape)
+                .background(DesignColors.Placeholder)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
+        ) {
+            ThumbImage(item.thumbs, thumbShape) {
+                ThumbPlaceholder(
+                    if (isArtist) Icons.Outlined.Person else Icons.Outlined.MusicNote,
+                    22.dp,
+                )
+            }
+            if (offline) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
+        }
+        Spacer(Modifier.width(12.dp))
+        val bare = actions.entries.isEmpty()
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(end = if (bare) 12.dp else 0.dp)
+                .clearAndSetSemantics {},
+        ) {
+            Text(
+                item.title,
+                style = TextStyle(
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DesignColors.InkStrong,
+                    lineHeight = 19.sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subParts = buildList {
+                item.subtitleLine1?.takeIf { it.isNotBlank() }?.let(::add)
+                item.subtitleLine2?.takeIf { it.isNotBlank() }?.let(::add)
+                val dur = item.duration?.takeIf { it.isNotBlank() }
+                if (dur != null && none { dur in it }) add(dur)
+            }
+            if (subParts.isNotEmpty()) {
+                Text(
+                    subParts.joinToString(" · "),
+                    style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+        }
+        if (actions.entries.isNotEmpty()) {
+            MoreMenu(actions, inFocusableItem = onClick != null)
+        }
+    }
+}
+
+@Composable
+private fun SonoraFeedGridCard(
+    item: YtFeedItem,
+    actions: ItemActions,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    inset: Dp = GRID_CARD_INSET,
+) {
+    val isArtist = item.kind == YtFeedItem.KIND_CHANNEL
+    val cardShape = RoundedCornerShape(16.dp)
+    val artShape = if (isArtist) CircleShape else RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .padding(inset)
+            .clip(cardShape)
+            .background(DesignColors.SurfaceElevated)
+            .border(1.dp, DesignColors.OutlineSoft.copy(alpha = 0.24f), cardShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .a11yRowLabel(feedItemLabel(item))
+            .padding(10.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .shadow(6.dp, artShape)
+                    .clip(artShape)
+                    .background(DesignColors.Placeholder)
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center,
+            ) {
+                ThumbImage(item.thumbs, artShape) {
+                    ThumbPlaceholder(
+                        if (isArtist) Icons.Outlined.Person else Icons.Outlined.MusicNote,
+                        32.dp,
+                    )
+                }
+                if (isAvailableOffline(item)) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
+                if (!isArtist) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .size(34.dp)
+                            .shadow(6.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(DesignColors.Accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = DesignColors.OnAccent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                    horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
+                    Text(
+                        item.title,
+                        style = TextStyle(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DesignColors.InkStrong,
+                            lineHeight = 17.sp,
+                        ),
+                        textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                        maxLines = if (isArtist) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val sub = listOfNotNull(
+                        item.subtitleLine1?.takeIf { it.isNotBlank() },
+                        item.subtitleLine2?.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    if (sub.isNotEmpty()) {
+                        Text(
+                            sub,
+                            style = TextStyle(fontSize = 11.5.sp, color = DesignColors.InkSecondary),
+                            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                }
+                if (!isArtist && actions.entries.isNotEmpty()) {
+                    MoreMenu(
+                        actions,
+                        inFocusableItem = onClick != null,
+                        hitSize = GRID_MENU_HIT,
+                    )
+                }
+            }
+        }
     }
 }
 

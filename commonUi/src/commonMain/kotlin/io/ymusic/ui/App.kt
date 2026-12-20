@@ -2,6 +2,7 @@ package io.ymusic.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,11 +106,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.ymusic.download.DownloadFormat
 import io.ymusic.dynamicengine.yt.YtFeedItem
@@ -160,6 +165,7 @@ import io.ymusic.ui.resources.tab_recommended
 import io.ymusic.ui.resources.tab_top_tracks
 import io.ymusic.ui.resources.ymix_section
 import io.ymusic.ui.resources.yt_playlist_sign_in
+import io.ymusic.ui.resources.ytmusic_search_hint
 import kmpcommon.log.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1063,7 +1069,15 @@ private fun AppRoot(
                                     updateWaiting = graph.updates?.status?.collectAsStateWithLifecycle()?.value is AppUpdateStatus.Offered,
                                     onCheckUpdate = onCheckUpdate,
                                     websiteUrl = AppLinks(config).website,
-                                    onSelect = selectSection,
+                                    onSelect = { selected ->
+                                        if (graph.brand == AppBrand.Sonora && selected == AppSection.YtMusic) {
+                                            sectionLayers[AppSection.YtMusic]?.clear()
+                                        }
+                                        selectSection(selected)
+                                    },
+                                    onSearch = if (graph.brand == AppBrand.Sonora) openSonoraSearch else null,
+                                    searchOpen = layers.lastOrNull() is AppLayer.Search ||
+                                        layers.lastOrNull() is AppLayer.LibrarySearch,
                                 ),
                                 expanded = railExpanded,
                                 tvRailFocused = tvRailFocused,
@@ -1192,30 +1206,42 @@ private fun AppRoot(
                                                     }
                                                 },
                                             ) {
-                                                DesignAppBar(
-                                                    title = stringResource(
-                                                        when {
-                                                            section == AppSection.Discover -> discoverTab.label
-                                                            graph.brand == AppBrand.Sonora && section == AppSection.YtMusic -> Res.string.sonora_app_name
-                                                            else -> section.label
+                                                if (graph.brand == AppBrand.Sonora) {
+                                                    SonoraTopBar(
+                                                        section = section,
+                                                        railWindow = railWindow,
+                                                        title = stringResource(
+                                                            when {
+                                                                section == AppSection.Discover -> discoverTab.label
+                                                                section == AppSection.YtMusic -> Res.string.sonora_app_name
+                                                                else -> section.label
+                                                            },
+                                                        ),
+                                                        onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
+                                                        onSearch = sectionSearch ?: openSonoraSearch,
+                                                    )
+                                                } else {
+                                                    DesignAppBar(
+                                                        title = stringResource(
+                                                            if (section == AppSection.Discover) discoverTab.label else section.label,
+                                                        ),
+                                                        onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
+                                                        onSearch = sectionSearch,
+                                                        // Inline tabs sit right after the title, so the slot
+                                                        // reserves the widest tab label — the tabs must not
+                                                        // shift when switching tabs re-titles the bar.
+                                                        titleReserveWidthOf = if (section == AppSection.Discover && wide) {
+                                                            discoverTabs.map { stringResource(it.label) }
+                                                        } else {
+                                                            emptyList()
                                                         },
-                                                    ),
-                                                    onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
-                                                    onSearch = sectionSearch,
-                                                    // Inline tabs sit right after the title, so the slot
-                                                    // reserves the widest tab label — the tabs must not
-                                                    // shift when switching tabs re-titles the bar.
-                                                    titleReserveWidthOf = if (section == AppSection.Discover && wide) {
-                                                        discoverTabs.map { stringResource(it.label) }
-                                                    } else {
-                                                        emptyList()
-                                                    },
-                                                    inlineContent = if (section == AppSection.Discover && wide) {
-                                                        { DiscoverTabRow(discoverTab, inline = true, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it } }
-                                                    } else {
-                                                        null
-                                                    },
-                                                )
+                                                        inlineContent = if (section == AppSection.Discover && wide) {
+                                                            { DiscoverTabRow(discoverTab, inline = true, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it } }
+                                                        } else {
+                                                            null
+                                                        },
+                                                    )
+                                                }
                                             }
                                             if (section == AppSection.Discover && !wide) {
                                                 DiscoverTabRow(discoverTab, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it }
@@ -1527,6 +1553,108 @@ private fun AppRoot(
                     snackbarHostState,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
                 ) { data -> SwipeableSnackbar(data) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SonoraTopBar(
+    section: AppSection,
+    railWindow: Boolean,
+    title: String,
+    onMenu: (() -> Unit)?,
+    onSearch: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!railWindow && section == AppSection.YtMusic) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (onMenu != null) Modifier.clickable(onClick = onMenu) else Modifier)
+                    .padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppLogo(28.dp, brand = AppBrand.Sonora)
+                Text(
+                    title,
+                    style = TextStyle(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.2.sp,
+                        color = DesignColors.InkStrong,
+                    ),
+                    maxLines = 1,
+                )
+            }
+        } else {
+            if (onMenu != null) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DesignColors.FieldPill)
+                        .clickable(onClick = onMenu),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppLogo(22.dp, brand = AppBrand.Sonora)
+                }
+            }
+            Text(
+                title,
+                style = TextStyle(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    color = DesignColors.InkStrong,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(Modifier.weight(1f))
+        if (railWindow) {
+            Row(
+                modifier = Modifier
+                    .width(280.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DesignColors.FieldPill)
+                    .border(1.dp, DesignColors.OutlineSoft.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                    .clickable(onClick = onSearch)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = DesignColors.InkSecondary)
+                Text(
+                    stringResource(Res.string.ytmusic_search_hint),
+                    style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DesignColors.FieldPill)
+                    .clickable(onClick = onSearch),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = stringResource(Res.string.ytmusic_search_hint),
+                    modifier = Modifier.size(20.dp),
+                    tint = DesignColors.InkStrong,
+                )
             }
         }
     }

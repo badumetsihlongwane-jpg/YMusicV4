@@ -84,7 +84,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -437,10 +439,14 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                         )
                     } else if (tabRowReplacement != null) {
                         tabRowReplacement()
+                    } else if (graph.brand == AppBrand.Sonora) {
+                        SonoraLibraryPillRow(tab, onSelect = selectTab)
                     } else {
                         LibraryTabRow(tab, { tabDrag }, onSelect = selectTab)
                     }
-                    HorizontalDivider(color = DesignColors.Divider)
+                    if (graph.brand != AppBrand.Sonora) {
+                        HorizontalDivider(color = DesignColors.Divider)
+                    }
                 }
                 Box(Modifier.weight(1f)) {
                     CompositionLocalProvider(LocalLibraryReveal provides reveal) {
@@ -1887,6 +1893,48 @@ private val OpenPlaylistSaver = listSaver<Pair<Long, String>?, Any>(
     save = { open -> open?.let { listOf(it.first, it.second) } ?: emptyList() },
     restore = { flat -> if (flat.isEmpty()) null else flat[0] as Long to flat[1] as String },
 )
+
+@Composable
+private fun SonoraLibraryPillRow(
+    selected: LibraryTab,
+    onSelect: (LibraryTab) -> Unit,
+) {
+    val ordered = listOf(
+        LibraryTab.Playlists,
+        LibraryTab.Songs,
+        LibraryTab.Albums,
+        LibraryTab.Artists,
+        LibraryTab.Folders,
+        LibraryTab.Genres,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ordered.forEach { entry ->
+            val active = entry == selected
+            val shape = RoundedCornerShape(999.dp)
+            Text(
+                stringResource(entry.label),
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) DesignColors.OnAccent else DesignColors.Ink,
+                ),
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (active) DesignColors.Accent else DesignColors.FieldPill)
+                    .clickable(role = Role.Tab) { onSelect(entry) }
+                    .semantics { this.selected = active }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
 
 // ---- shared pieces ----
 

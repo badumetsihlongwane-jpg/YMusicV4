@@ -3,6 +3,7 @@ package io.ymusic.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -31,9 +32,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.ymusic.player.PlayableItem
+import io.ymusic.player.QueueOrigin
 import io.ymusic.ui.resources.Res
 import io.ymusic.ui.resources.app_name
 import io.ymusic.ui.resources.cd_collapse
@@ -86,8 +91,13 @@ import io.ymusic.ui.resources.cd_expand
 import io.ymusic.ui.resources.cd_next
 import io.ymusic.ui.resources.cd_pause
 import io.ymusic.ui.resources.cd_play
+import io.ymusic.ui.resources.cd_search
 import io.ymusic.ui.resources.cd_stop_dismiss
+import io.ymusic.ui.resources.n_songs
 import io.ymusic.ui.resources.sonora_app_name
+import io.ymusic.ui.resources.sonora_liked_songs
+import io.ymusic.ui.resources.tab_home
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val RailMinWindowWidth = 750.dp
@@ -174,6 +184,8 @@ internal class RailContent(
     val websiteUrl: String,
     val onSelect: (AppSection) -> Unit,
     val brand: AppBrand = AppBrand.YMusic,
+    val onSearch: (() -> Unit)? = null,
+    val searchOpen: Boolean = false,
 )
 
 /**
@@ -279,8 +291,9 @@ internal fun AppRail(
                 .onFocusChanged { if (it.hasFocus) railFocused = true }
                 .focusGroup(),
         ) {
+            val railBackground = if (rail.brand == AppBrand.Sonora) DesignColors.SurfaceDim else chromeTone(chromeElevated)
             // Beside the content the rail shares the app bar's plane: same tone, a divider instead of a shadow.
-            RailPanel(rail, expanded, chromeTone(chromeElevated), onToggle, coordinator, surface, onExpandPlayer) {
+            RailPanel(rail, expanded, railBackground, onToggle, coordinator, surface, onExpandPlayer) {
                 // An opened TV rail that cannot take focus closes again rather than stay open around the content.
                 railFocused = false
             }
@@ -328,7 +341,7 @@ private fun RailPanel(
             // A TV entering the rail lands on the player's play/pause, the thing it most often wants there.
             val playerFocus = remember { FocusRequester() }
             val entryFocus = if (platformIsTelevision && item != null) playerFocus else null
-            RailSections(rail, expanded, entryFocus, onEntryFailed) {
+            RailSections(rail, expanded, entryFocus, onEntryFailed, coordinator) {
                 // Desktop docks the player in DesktopPlayerBar instead.
                 if (item != null && !desktopLayoutHole) {
                     if (expanded) {
@@ -503,6 +516,7 @@ private fun ColumnScope.RailSections(
     expanded: Boolean,
     entryFocus: FocusRequester?,
     onEntryFailed: () -> Unit,
+    coordinator: PlaybackCoordinator,
     header: @Composable ColumnScope.() -> Unit,
 ) {
     // An opened rail lands keyboard focus on [entryFocus], else on the current section as the drawer does.
@@ -534,6 +548,10 @@ private fun ColumnScope.RailSections(
                 Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space8),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) { header() }
+            if (rail.brand == AppBrand.Sonora) {
+                SonoraRailContent(rail, expanded, coordinator)
+                return@Column
+            }
             rail.sections.groupBy { it.group }.entries.forEachIndexed { index, (_, sections) ->
                 if (index > 0) {
                     HorizontalDivider(
@@ -578,5 +596,171 @@ private fun RailIconItem(section: AppSection, active: Boolean, focusRequester: F
         contentAlignment = Alignment.Center,
     ) {
         Icon(section.icon, null, Modifier.size(DesignSpacing.Space24), tint = if (active) scheme.onPrimaryContainer else DesignColors.Ink)
+    }
+}
+
+@Composable
+private fun SonoraRailContent(
+    rail: RailContent,
+    expanded: Boolean,
+    coordinator: PlaybackCoordinator,
+) {
+    val likedTracks by coordinator.graph.likedTracks.tracks.collectAsStateWithLifecycle()
+    val ordered = buildList {
+        if (AppSection.YtMusic in rail.sections) add(AppSection.YtMusic)
+        if (AppSection.Library in rail.sections) add(AppSection.Library)
+        if (AppSection.Discover in rail.sections) add(AppSection.Discover)
+        if (AppSection.PlayAgain in rail.sections) add(AppSection.PlayAgain)
+        if (AppSection.Downloads in rail.sections) add(AppSection.Downloads)
+        if (AppSection.Settings in rail.sections) add(AppSection.Settings)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (expanded) 12.dp else 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val searchAction = rail.onSearch
+        ordered.forEachIndexed { idx, section ->
+            val isHome = section == AppSection.YtMusic
+            val active = !rail.searchOpen && section == rail.section
+            val label = stringResource(if (isHome) Res.string.tab_home else section.label)
+            val icon = if (isHome) Icons.Default.Home else section.icon
+            SonoraRailNavRow(
+                label = label,
+                icon = icon,
+                active = active,
+                expanded = expanded,
+                onClick = { rail.onSelect(section) },
+            )
+            if (idx == 0 && searchAction != null) {
+                SonoraRailNavRow(
+                    label = stringResource(Res.string.cd_search),
+                    icon = Icons.Default.Search,
+                    active = rail.searchOpen,
+                    expanded = expanded,
+                    onClick = searchAction,
+                )
+            }
+            if (section == AppSection.Library) {
+                HorizontalDivider(
+                    color = DesignColors.Divider,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+        }
+        if (expanded) {
+            HorizontalDivider(
+                color = DesignColors.Divider,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            val likedShape = RoundedCornerShape(14.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(likedShape)
+                    .background(DesignColors.SurfaceElevated)
+                    .border(1.dp, DesignColors.OutlineSoft.copy(alpha = 0.3f), likedShape)
+                    .clickable {
+                        if (likedTracks.isNotEmpty()) {
+                            coordinator.player.setQueue(
+                                likedTracks.map { it.toPlayableItem() },
+                                playIndex = 0,
+                                origin = QueueOrigin.Playlist,
+                            )
+                        } else {
+                            rail.onSelect(AppSection.Library)
+                        }
+                    }
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(DesignColors.Accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), tint = DesignColors.OnAccent)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(Res.string.sonora_liked_songs),
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        pluralStringResource(Res.plurals.n_songs, likedTracks.size, likedTracks.size),
+                        style = TextStyle(fontSize = 11.sp, color = DesignColors.InkSecondary),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SonoraRailNavRow(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    active: Boolean,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    if (expanded) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(if (active) DesignColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+                .clickable(onClick = onClick)
+                .semantics { selected = active }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (active) DesignColors.Accent else DesignColors.InkMuted,
+            )
+            Text(
+                label,
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) DesignColors.InkStrong else DesignColors.InkMuted,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(RailItemTarget)
+                .clip(shape)
+                .background(if (active) DesignColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+                .clickable(onClick = onClick)
+                .semantics {
+                    selected = active
+                    contentDescription = label
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (active) DesignColors.Accent else DesignColors.InkMuted,
+            )
+        }
     }
 }

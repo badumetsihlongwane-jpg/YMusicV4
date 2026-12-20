@@ -3,6 +3,7 @@ package io.ymusic.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -31,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -120,11 +125,15 @@ fun YtMusicScreen(
     var tabDrag by remember { mutableFloatStateOf(0f) }
     val openDrawer = LocalOpenNavDrawer.current
     Column(Modifier.fillMaxSize()) {
-        // The tab row is pinned under the app bar and elevates with it (one continuous surface),
-        // exactly like Library's — the shell app bar drops its own bottom shadow for this section.
-        ElevatedBarColumn {
-            YtMusicTabRow(tabs, tab, { tabDrag }) { tab = it }
-            HorizontalDivider(color = DesignColors.Divider)
+        if (graph.brand == AppBrand.Sonora) {
+            SonoraMusicPillRow(tabs, tab) { tab = it }
+        } else {
+            // The tab row is pinned under the app bar and elevates with it (one continuous surface),
+            // exactly like Library's — the shell app bar drops its own bottom shadow for this section.
+            ElevatedBarColumn {
+                YtMusicTabRow(tabs, tab, { tabDrag }) { tab = it }
+                HorizontalDivider(color = DesignColors.Divider)
+            }
         }
         SwipeTabSwitcher(
             tab,
@@ -167,7 +176,7 @@ fun YtMusicScreen(
                     } else {
                         null
                     },
-                    sonoraCards = graph.brand == AppBrand.Sonora && current == YtMusicTab.Home,
+                    sonoraCards = graph.brand == AppBrand.Sonora && current != YtMusicTab.Library,
                     emptyMessage = stringResource(
                         when (current) {
                             YtMusicTab.Explore -> Res.string.ytmusic_explore_empty
@@ -190,6 +199,41 @@ fun YtMusicScreen(
 private fun YtMusicTabRow(tabs: List<YtMusicTab>, selected: YtMusicTab, dragProgress: () -> Float, onSelect: (YtMusicTab) -> Unit) {
     UnderlineTabRow(selected, tabs, dragProgress, onSelect) { t, active ->
         TabLabel(stringResource(t.label), active)
+    }
+}
+
+@Composable
+private fun SonoraMusicPillRow(
+    tabs: List<YtMusicTab>,
+    selected: YtMusicTab,
+    onSelect: (YtMusicTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { entry ->
+            val active = entry == selected
+            val shape = RoundedCornerShape(999.dp)
+            Text(
+                stringResource(entry.label),
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) DesignColors.OnAccent else DesignColors.Ink,
+                ),
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (active) DesignColors.Accent else DesignColors.FieldPill)
+                    .clickable(role = Role.Tab) { onSelect(entry) }
+                    .semantics { this.selected = active }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -261,7 +263,33 @@ fun SearchScreen(
             )
             when {
                 s.field.text.isBlank() && history.isEmpty() -> CenteredBox {
-                    Text(stringResource(Res.string.search_type_to_search), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (DesignColors.isSonora) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(DesignColors.Accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.Search, null, Modifier.size(30.dp), tint = DesignColors.Accent)
+                            }
+                            Text(
+                                stringResource(s.hint),
+                                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DesignColors.InkStrong),
+                            )
+                            Text(
+                                stringResource(Res.string.search_type_to_search),
+                                style = TextStyle(fontSize = 13.5.sp, color = DesignColors.InkSecondary),
+                            )
+                        }
+                    } else {
+                        Text(stringResource(Res.string.search_type_to_search), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 s.field.text.isBlank() -> LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                     historyRows(history) { entry -> AnnotatedString(entry) }
@@ -327,11 +355,32 @@ private fun QueryRow(
 ) {
     Row(
         // The trailing ActionIcons' 8dp inset completes the 16dp end margin.
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (DesignColors.isSonora) {
+                    Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DesignColors.SurfaceElevated.copy(alpha = 0.65f))
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = DesignColors.InkSecondary)
+        if (DesignColors.isSonora) {
+            Box(
+                Modifier.size(34.dp).clip(CircleShape).background(DesignColors.FieldPill),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, Modifier.size(18.dp), tint = DesignColors.Accent)
+            }
+        } else {
+            Icon(icon, null, Modifier.size(24.dp), tint = DesignColors.InkSecondary)
+        }
         Text(
             text,
             style = TextStyle(fontSize = 15.sp, color = DesignColors.Ink),

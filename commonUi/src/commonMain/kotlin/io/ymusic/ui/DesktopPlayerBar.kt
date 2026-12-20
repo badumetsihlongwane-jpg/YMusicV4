@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,14 +57,20 @@ import io.ymusic.player.LoopMode
 import io.ymusic.player.PlayableItem
 import io.ymusic.player.PlaybackStatus
 import io.ymusic.ui.resources.Res
+import io.ymusic.ui.resources.cd_expand
 import io.ymusic.ui.resources.cd_next
 import io.ymusic.ui.resources.cd_pause
 import io.ymusic.ui.resources.cd_play
 import io.ymusic.ui.resources.cd_previous
 import io.ymusic.ui.resources.cd_shuffle
 import io.ymusic.ui.resources.menu_speed_pitch
+import io.ymusic.ui.resources.sonora_added_to_liked
+import io.ymusic.ui.resources.sonora_like_track
+import io.ymusic.ui.resources.sonora_removed_from_liked
+import io.ymusic.ui.resources.sonora_unlike_track
 import io.ymusic.ui.resources.sound_eq
 import io.ymusic.ui.resources.sound_volume
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val BarInfoMinWidth = 300.dp
@@ -98,8 +108,9 @@ internal fun DesktopPlayerBar(
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
     val expand by rememberUpdatedState(onExpand)
+    val dockBackground = if (DesignColors.isSonora) DesignColors.SurfaceDim else background
     Column(
-        modifier.fillMaxWidth().background(background)
+        modifier.fillMaxWidth().background(dockBackground)
             // A tap the controls leave unconsumed; not clickable(), which would merge the controls into one a11y node.
             .pointerInput(Unit) { detectTapGestures { expand() } },
     ) {
@@ -109,7 +120,10 @@ internal fun DesktopPlayerBar(
             val sleep = maxWidth >= BarSleepMinWidth
             val infoWidth = maxOf(BarInfoMinWidth, maxWidth * BAR_INFO_SHARE)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
+                Modifier.fillMaxWidth().padding(
+                    horizontal = DesignSpacing.Space16,
+                    vertical = if (DesignColors.isSonora) 10.dp else DesignSpacing.Space8,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -121,7 +135,7 @@ internal fun DesktopPlayerBar(
                     modifier = Modifier.width(infoWidth),
                 )
                 BarTransport(coordinator, Modifier.weight(1f))
-                if (side) BarSideControls(coordinator, sleep)
+                if (side) BarSideControls(coordinator, sleep, onExpand)
             }
         }
     }
@@ -136,34 +150,67 @@ private fun BarNowPlaying(
     modifier: Modifier,
 ) {
     val status by coordinator.player.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    val likedTracks by coordinator.graph.likedTracks.tracks.collectAsStateWithLifecycle()
+    val isLiked = remember(likedTracks, item) { coordinator.graph.likedTracks.isLiked(item) }
+    val addedLabel = stringResource(Res.string.sonora_added_to_liked)
+    val removedLabel = stringResource(Res.string.sonora_removed_from_liked)
+    val artShape = if (DesignColors.isSonora) RoundedCornerShape(10.dp) else BarArtShape
+    val artSize = if (DesignColors.isSonora) 52.dp else DesignSpacing.Space48
     Row(
-        modifier.clip(BarArtShape).clickable(onClick = onExpand),
-        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(if (DesignColors.isSonora) 12.dp else DesignSpacing.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MiniArtTile(
-            coordinator,
-            item,
-            surface,
-            onExpand,
-            Modifier.size(DesignSpacing.Space48).clip(BarArtShape),
-            coverOnly = true,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                item.displayTitle,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            Modifier.weight(1f).clip(artShape).clickable(onClick = onExpand),
+            horizontalArrangement = Arrangement.spacedBy(if (DesignColors.isSonora) 12.dp else DesignSpacing.Space8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiniArtTile(
+                coordinator,
+                item,
+                surface,
+                onExpand,
+                Modifier.size(artSize).clip(artShape),
+                coverOnly = true,
             )
-            artistText(item, status)?.let {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    it,
-                    style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
+                    item.displayTitle,
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (DesignColors.isSonora) DesignColors.InkStrong else DesignColors.Ink,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                artistText(item, status)?.let {
+                    Text(
+                        it,
+                        style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+        if (DesignColors.isSonora) {
+            ActionIcon(
+                if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                stringResource(if (isLiked) Res.string.sonora_unlike_track else Res.string.sonora_like_track),
+                iconSize = BarSmallIcon,
+                hitSize = BarSmallHit,
+                tint = if (isLiked) DesignColors.Accent else DesignColors.InkSecondary,
+                onClick = {
+                    scope.launch {
+                        val nowLiked = coordinator.graph.likedTracks.toggle(item)
+                        snackbar(if (nowLiked) addedLabel else removedLabel)
+                    }
+                },
+            )
         }
     }
 }
@@ -238,24 +285,36 @@ private fun BarTransport(coordinator: PlaybackCoordinator, modifier: Modifier) {
 @Composable
 private fun BarPlayPause(coordinator: PlaybackCoordinator, status: PlaybackStatus) {
     val pause = status.showsPause()
+    val size = if (DesignColors.isSonora) 40.dp else BarPlaySize
+    val fill = if (DesignColors.isSonora) DesignColors.Accent else DesignColors.InkStrong
+    val ink = if (DesignColors.isSonora) DesignColors.OnAccent else DesignColors.OnInk
     Box(
-        Modifier.size(BarPlaySize).clip(CircleShape).background(DesignColors.InkStrong)
+        Modifier.size(size).clip(CircleShape).background(fill)
             .clickable(role = Role.Button) { coordinator.player.togglePlay() }
             .a11yActionLabel(stringResource(if (pause) Res.string.cd_pause else Res.string.cd_play)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(BarSmallIcon), tint = DesignColors.OnInk)
+        Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(if (DesignColors.isSonora) 22.dp else BarSmallIcon), tint = ink)
     }
 }
 
 /** equalizer · speed and pitch (not while a room plays) · [sleep timer] · volume. */
 @Composable
-private fun BarSideControls(coordinator: PlaybackCoordinator, sleep: Boolean) {
+private fun BarSideControls(coordinator: PlaybackCoordinator, sleep: Boolean, onExpand: () -> Unit) {
     val player = coordinator.player
     val config by player.config.collectAsStateWithLifecycle()
     var eqOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (DesignColors.isSonora) {
+            ActionIcon(
+                Icons.Default.OpenInFull,
+                stringResource(Res.string.cd_expand),
+                iconSize = 18.dp,
+                tint = DesignColors.InkMuted,
+                onClick = onExpand,
+            )
+        }
         ActionIcon(Icons.Default.Tune, stringResource(Res.string.sound_eq), iconSize = BarSmallIcon, onClick = { eqOpen = true })
         if (!LocalLiveLocked.current) {
             ActionIcon(
