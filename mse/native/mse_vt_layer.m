@@ -231,6 +231,8 @@ int mse_vt_show(void *p, void *cv_pixel_buffer, int w, int h)
         CFMutableDictionaryRef d = (CFMutableDictionaryRef)CFArrayGetValueAtIndex(atts, 0);
         CFDictionarySetValue(d, kCMSampleAttachmentKey_DisplayImmediately, kCFBooleanTrue);
     }
+#if (defined(__MAC_14_0) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_14_0) || \
+    (defined(__IPHONE_17_2) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_17_2)
     if (@available(iOS 17.2, macOS 14.0, *)) {
         AVSampleBufferVideoRenderer *r = layer.sampleBufferRenderer;
         if (r)
@@ -240,6 +242,9 @@ int mse_vt_show(void *p, void *cv_pixel_buffer, int w, int h)
     } else {
         [layer enqueueSampleBuffer:sbuf];
     }
+#else
+    [layer enqueueSampleBuffer:sbuf];
+#endif
     CFRelease(sbuf);
     mse_keep_still(pb);
     vt_missed_bg = 0;
