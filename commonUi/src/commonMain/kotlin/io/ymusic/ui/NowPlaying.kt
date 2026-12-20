@@ -79,6 +79,7 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
@@ -114,6 +115,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
@@ -121,6 +123,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -242,6 +245,10 @@ import io.ymusic.ui.resources.rotation_lock_portrait
 import io.ymusic.ui.resources.signin_button
 import io.ymusic.ui.resources.sonora_added_to_liked
 import io.ymusic.ui.resources.sonora_like_track
+import io.ymusic.ui.resources.sonora_lyrics_unavailable
+import io.ymusic.ui.resources.sonora_now_playing_lyrics
+import io.ymusic.ui.resources.sonora_now_playing_player
+import io.ymusic.ui.resources.sonora_now_playing_queue
 import io.ymusic.ui.resources.sonora_removed_from_liked
 import io.ymusic.ui.resources.sonora_unlike_track
 import io.ymusic.ui.resources.sound_eq
@@ -995,6 +1002,12 @@ private fun PortraitNowPlaying(
 
 private const val QUEUE_HEADER_KEY = "queue-header"
 
+private enum class SonoraPlayerTab {
+    Player,
+    Lyrics,
+    Queue,
+}
+
 @Composable
 private fun SonoraAudioNowPlaying(
     graph: AppGraph,
@@ -1002,81 +1015,405 @@ private fun SonoraAudioNowPlaying(
     onClose: () -> Unit,
 ) {
     SideEffect { VideoOverlayNative.armed = false }
-    var lyricsOpen by remember { mutableStateOf(false) }
-    NestedBackHandler(enabled = lyricsOpen) { lyricsOpen = false }
-    Box(Modifier.fillMaxSize()) {
-        SonoraAudioPlayer(graph, coordinator, onClose) { lyricsOpen = true }
-        if (lyricsOpen) {
-            SonoraLyricsScreen(graph, coordinator, onClose = { lyricsOpen = false })
-        }
-    }
-}
+    var activeTab by remember { mutableStateOf(SonoraPlayerTab.Player) }
+    NestedBackHandler(enabled = activeTab != SonoraPlayerTab.Player) { activeTab = SonoraPlayerTab.Player }
 
-@Composable
-private fun SonoraAudioPlayer(
-    graph: AppGraph,
-    coordinator: PlaybackCoordinator,
-    onClose: () -> Unit,
-    onLyrics: () -> Unit,
-) {
     val player = coordinator.player
     val status by player.status.collectAsStateWithLifecycle()
     val progress by player.progress.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
     val current = queue.currentItem
     val live = rememberLiveRoomView(graph)
+    val artUrl = current?.displayThumbnailUrl
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(DesignColors.Surface),
+    ) {
+        // Keep the shared video/MSE surface mounted while audio-only Now Playing is open.
+        Box(Modifier.size(1.dp).clip(RoundedCornerShape(1.dp))) {
+            PlayerSurfaceHole(
+                player,
+                graph.playerSurface,
+                artUrl,
+                Modifier.fillMaxSize(),
+                settings = graph.settings,
+            )
+        }
+
+        // Ambient blurred artwork treatment fading seamlessly into the dark-first canvas.
+        if (artUrl != null) {
+            Box(Modifier.fillMaxSize().blur(48.dp)) {
+                ArtImage(artUrl, RoundedCornerShape(0.dp))
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to DesignColors.Surface.copy(alpha = if (DesignColors.isDark) 0.56f else 0.72f),
+                    0.48f to DesignColors.Surface.copy(alpha = if (DesignColors.isDark) 0.88f else 0.92f),
+                    1f to DesignColors.Surface,
+                ),
+            ),
+        )
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.navigationBars),
+        ) {
+            PlayerTopBar(
+                coordinator = coordinator,
+                onClose = onClose,
+                onLyrics = null,
+                background = Color.Transparent,
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (activeTab) {
+                    SonoraPlayerTab.Player -> SonoraPlayerMainPane(
+                        graph = graph,
+                        coordinator = coordinator,
+                        current = current,
+                        status = status,
+                        progress = progress,
+                        queue = queue,
+                        live = live,
+                    )
+                    SonoraPlayerTab.Lyrics -> SonoraLyricsPane(
+                        graph = graph,
+                        coordinator = coordinator,
+                        current = current,
+                        progress = progress,
+                        status = status,
+                    )
+                    SonoraPlayerTab.Queue -> SonoraQueuePane(
+                        coordinator = coordinator,
+                        queue = queue,
+                        live = live,
+                    )
+                }
+                status.error?.let {
+                    PlaybackErrorText(graph, it, overlayVisible = false, controlsStrip = 16.dp)
+                }
+            }
+            SonoraPlayerModeBar(
+                activeTab = activeTab,
+                queueCount = queue.displayTotal,
+                onSelect = { activeTab = it },
+            )
+        }
+        live?.let { LiveRoomDialogs(it) }
+    }
+}
+
+@Composable
+private fun SonoraPlayerMainPane(
+    graph: AppGraph,
+    coordinator: PlaybackCoordinator,
+    current: PlayableItem?,
+    status: PlaybackStatus,
+    progress: Progress,
+    queue: QueueState,
+    live: LiveRoomView?,
+) {
+    val player = coordinator.player
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    val likedTracks by graph.likedTracks.tracks.collectAsStateWithLifecycle()
+    val isLiked = remember(likedTracks, current) { current != null && graph.likedTracks.isLiked(current) }
+    val addedLabel = stringResource(Res.string.sonora_added_to_liked)
+    val removedLabel = stringResource(Res.string.sonora_removed_from_liked)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceEvenly,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).weight(1f, fill = false),
+            contentAlignment = Alignment.Center,
+        ) {
+            val side = minOf(maxWidth, maxHeight, 336.dp).coerceAtLeast(180.dp)
+            val artShape = RoundedCornerShape(22.dp)
+            Box(
+                modifier = Modifier
+                    .size(side)
+                    .shadow(20.dp, artShape)
+                    .clip(artShape)
+                    .background(DesignColors.Placeholder),
+                contentAlignment = Alignment.Center,
+            ) {
+                ArtImage(current?.displayThumbnailUrl, artShape) {
+                    ThumbPlaceholder(Icons.Outlined.MusicNote, 64.dp)
+                }
+                if (status.isBufferingOrLoading()) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            Modifier.size(18.dp),
+                            color = DesignColors.Accent,
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
+                live?.let { LiveListeners(it, Modifier.align(Alignment.TopStart)) }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        current?.displayTitle.orEmpty(),
+                        style = TextStyle(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DesignColors.InkStrong,
+                            lineHeight = 27.sp,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ArtistLine(
+                        current,
+                        status,
+                        TextStyle(fontSize = 15.sp, color = DesignColors.InkSecondary),
+                        Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (current != null) {
+                    ActionIcon(
+                        icon = if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (isLiked) Res.string.sonora_unlike_track else Res.string.sonora_like_track,
+                        ),
+                        tint = if (isLiked) DesignColors.Accent else DesignColors.InkMuted,
+                        iconSize = 26.dp,
+                        hitSize = 44.dp,
+                        onClick = {
+                            scope.launch {
+                                val nowLiked = graph.likedTracks.toggle(current)
+                                snackbar(if (nowLiked) addedLabel else removedLabel)
+                            }
+                        },
+                    )
+                }
+            }
+
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                SeekBar(player, progress)
+            }
+
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                SonoraTransportRow(
+                    coordinator = coordinator,
+                    playing = status.showsPause(),
+                    shuffle = queue.shuffle,
+                    loopMode = queue.loopMode,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EqualizerAction(coordinator, DesignColors.InkMuted, iconSize = 22.dp, hitSize = 40.dp)
+                SpeedAction(player, DesignColors.InkMuted, iconSize = 22.dp, hitSize = 40.dp, scale = 1f)
+                Spacer(Modifier.weight(1f))
+                CaptionToggle(player, graph.settings, offTint = DesignColors.InkMuted, iconSize = 22.dp, hitSize = 40.dp)
+                ShareAction(current, DesignColors.InkMuted, iconSize = 22.dp, hitSize = 40.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SonoraTransportRow(
+    coordinator: PlaybackCoordinator,
+    playing: Boolean,
+    shuffle: Boolean,
+    loopMode: LoopMode,
+) {
+    val player = coordinator.player
+    val liveLocked = LocalLiveLocked.current
+    MediaLtr {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ToggleActionIcon(
+                Icons.Default.Shuffle,
+                stringResource(Res.string.cd_shuffle),
+                checked = shuffle,
+                tint = (if (shuffle) DesignColors.Accent else DesignColors.InkMuted).lockedAlpha(liveLocked),
+                enabled = !liveLocked,
+                onCheckedChange = { player.setShuffle(it) },
+            )
+            ActionIcon(
+                Icons.Default.SkipPrevious,
+                stringResource(Res.string.cd_previous),
+                iconSize = 34.dp,
+                hitSize = 48.dp,
+                tint = DesignColors.InkStrong.lockedAlpha(liveLocked),
+                enabled = !liveLocked,
+                onClick = { player.skipPrev() },
+            )
+            Box(
+                modifier = Modifier
+                    .size(66.dp)
+                    .shadow(10.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(DesignColors.Accent)
+                    .clickable(role = Role.Button) { player.togglePlay() }
+                    .a11yActionLabel(stringResource(if (playing) Res.string.cd_pause else Res.string.cd_play)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = DesignColors.OnAccent,
+                )
+            }
+            ActionIcon(
+                Icons.Default.SkipNext,
+                stringResource(Res.string.cd_next),
+                iconSize = 34.dp,
+                hitSize = 48.dp,
+                tint = DesignColors.InkStrong.lockedAlpha(liveLocked),
+                enabled = !liveLocked,
+                onClick = { player.skipNext() },
+            )
+            ActionIcon(
+                if (loopMode == LoopMode.One) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                stringResource(loopMode.label()),
+                tint = (if (loopMode != LoopMode.None) DesignColors.Accent else DesignColors.InkMuted).lockedAlpha(liveLocked),
+                enabled = !liveLocked,
+                onClick = { player.setLoopMode(loopMode.cycled()) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SonoraLyricsPane(
+    graph: AppGraph,
+    coordinator: PlaybackCoordinator,
+    current: PlayableItem?,
+    progress: Progress,
+    status: PlaybackStatus,
+) {
+    val player = coordinator.player
+    val lines by player.captionLines.collectAsStateWithLifecycle()
+    val captions by player.captions.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val currentLine = lines.lastOrNull()?.id
+    LaunchedEffect(currentLine) {
+        val index = lines.indexOfFirst { it.id == currentLine }
+        if (index >= 0) listState.animateScrollToItem(index)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))) {
+                ArtImage(current?.displayThumbnailUrl, RoundedCornerShape(8.dp)) {
+                    ThumbPlaceholder(Icons.Outlined.MusicNote, 18.dp)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    current?.displayTitle.orEmpty(),
+                    color = DesignColors.InkStrong,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ArtistLine(current, status, TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary), Modifier)
+            }
+            CaptionToggle(player, graph.settings, offTint = DesignColors.InkSecondary)
+        }
+        HorizontalDivider(color = DesignColors.Divider, modifier = Modifier.padding(horizontal = 16.dp))
+        if (lines.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        if (captions.tracks.isEmpty()) Icons.Outlined.Lyrics else Icons.Outlined.ClosedCaptionOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                        tint = DesignColors.Accent,
+                    )
+                    Text(
+                        stringResource(
+                            if (captions.tracks.isEmpty()) Res.string.sonora_lyrics_unavailable else Res.string.captions_off,
+                        ),
+                        color = DesignColors.InkSecondary,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                items(lines, key = { it.id }) { line ->
+                    val active = line.id == currentLine
+                    Text(
+                        line.text,
+                        color = if (active) DesignColors.Accent else DesignColors.InkMuted,
+                        fontSize = if (active) 26.sp else 19.sp,
+                        lineHeight = if (active) 34.sp else 27.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.fillMaxWidth().animateItem(),
+                    )
+                }
+            }
+        }
+        SeekBar(player, progress)
+        TransportRow(coordinator, status.showsPause(), playSize = 54.dp)
+    }
+}
+
+@Composable
+private fun SonoraQueuePane(
+    coordinator: PlaybackCoordinator,
+    queue: QueueState,
+    live: LiveRoomView?,
+) {
+    val player = coordinator.player
     val queueListState = rememberLazyListState()
     val locateCurrent = rememberLocateCurrent(queueListState, queue.currentIndex, indexOffset = 0)
     val dragState = rememberReorderDragState(queueListState, indexOffset = 0) { from, to -> player.move(from, to) }
     val queueMoreFocus = remember { LoadMoreFocus() }
     QueueMoreSettle(queueMoreFocus, queue)
     val rankingFocus = rememberFocusReleasedOffScreen(queueListState)
+    FollowCurrentQueueItem(queueListState, queue.currentIndex)
 
-    Column(
-        Modifier.fillMaxSize()
-            .background(DesignColors.Surface)
-            .windowInsetsPadding(WindowInsets.navigationBars),
-    ) {
-        PlayerTopBar(coordinator, onClose, onLyrics = onLyrics)
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            val artHeight = minOf(maxWidth * 0.5625f, 280.dp)
-            Box(
-                Modifier.fillMaxWidth().height(artHeight)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.Black),
-            ) {
-                PlayerSurfaceHole(
-                    player,
-                    graph.playerSurface,
-                    current?.displayThumbnailUrl,
-                    Modifier.fillMaxSize(),
-                    settings = graph.settings,
-                )
-                if (status.isBufferingOrLoading()) {
-                    CircularProgressIndicator(
-                        Modifier.align(Alignment.TopEnd).padding(14.dp).size(20.dp),
-                        color = DesignColors.Accent,
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 14.dp)) {
-            Text(
-                current?.displayTitle.orEmpty(),
-                style = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.Bold, color = DesignColors.InkStrong),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            ArtistLine(
-                current,
-                status,
-                TextStyle(fontSize = 15.sp, color = DesignColors.InkSecondary),
-                Modifier.padding(top = 4.dp),
-            )
-        }
-        SeekBar(player, progress)
-        TransportRow(coordinator, status.showsPause(), playSize = 60.dp)
+    Column(Modifier.fillMaxSize()) {
         if (live != null) {
             QueueHeader(coordinator, -1, 0, queue.shuffle, queue.loopMode, onLocateCurrent = null, live = live)
         } else {
@@ -1103,98 +1440,57 @@ private fun SonoraAudioPlayer(
                 queue.more?.let { more -> item { QueueMoreRow(player, more, queue.items.size, queueMoreFocus) } }
             }
         }
-        live?.let { LiveRoomDialogs(it) }
     }
 }
 
 @Composable
-private fun SonoraLyricsScreen(
-    graph: AppGraph,
-    coordinator: PlaybackCoordinator,
-    onClose: () -> Unit,
+private fun SonoraPlayerModeBar(
+    activeTab: SonoraPlayerTab,
+    queueCount: Int,
+    onSelect: (SonoraPlayerTab) -> Unit,
 ) {
-    val player = coordinator.player
-    val queue by player.queue.collectAsStateWithLifecycle()
-    val progress by player.progress.collectAsStateWithLifecycle()
-    val status by player.status.collectAsStateWithLifecycle()
-    val lines by player.captionLines.collectAsStateWithLifecycle()
-    val captions by player.captions.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
-    val currentLine = lines.lastOrNull()?.id
-    LaunchedEffect(currentLine) {
-        val index = lines.indexOfFirst { it.id == currentLine }
-        if (index >= 0) listState.animateScrollToItem(index)
-    }
-
-    Column(
-        Modifier.fillMaxSize()
-            .background(DesignColors.Surface)
-            .windowInsetsPadding(WindowInsets.navigationBars),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ActionIcon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.cd_close), onClick = onClose)
-            Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(
-                    stringResource(Res.string.menu_search_lyrics),
-                    color = DesignColors.InkStrong,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    queue.currentItem?.displayTitle.orEmpty(),
-                    color = DesignColors.InkSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            CaptionToggle(player, graph.settings, offTint = DesignColors.InkSecondary)
-            PlayerMoreMenu(coordinator)
-        }
-        HorizontalDivider(color = DesignColors.Divider)
-        if (lines.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        if (captions.tracks.isEmpty()) Icons.Outlined.Lyrics else Icons.Outlined.ClosedCaptionOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = DesignColors.Accent,
-                    )
-                    Text(
-                        stringResource(Res.string.captions_off),
-                        color = DesignColors.InkSecondary,
-                        fontSize = 14.sp,
-                    )
-                }
-            }
+    val tabs = listOf(
+        SonoraPlayerTab.Player to stringResource(Res.string.sonora_now_playing_player),
+        SonoraPlayerTab.Lyrics to stringResource(Res.string.sonora_now_playing_lyrics),
+        SonoraPlayerTab.Queue to if (queueCount > 0) {
+            "${stringResource(Res.string.sonora_now_playing_queue)} ($queueCount)"
         } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+            stringResource(Res.string.sonora_now_playing_queue)
+        },
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(DesignColors.SurfaceElevated)
+            .border(1.dp, DesignColors.OutlineSoft.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { (tab, label) ->
+            val selected = tab == activeTab
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (selected) DesignColors.Accent else Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(tab) }
+                    .semantics { this.selected = selected }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                items(lines, key = { it.id }) { line ->
-                    val active = line.id == currentLine
-                    Text(
-                        line.text,
-                        color = if (active) DesignColors.Accent else DesignColors.InkMuted,
-                        fontSize = if (active) 28.sp else 20.sp,
-                        lineHeight = if (active) 36.sp else 28.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.fillMaxWidth().animateItem(),
-                    )
-                }
+                Text(
+                    label,
+                    color = if (selected) DesignColors.OnAccent else DesignColors.InkMuted,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        SeekBar(player, progress)
-        TransportRow(coordinator, status.showsPause(), playSize = 58.dp)
     }
 }
 
@@ -2014,12 +2310,17 @@ private fun BoxScope.PlaybackErrorText(
 
 /** chevron-down · [right:] download · sponsorblock · sleep timer · quality chip · ⋮ (reload + tracks). */
 @Composable
-private fun PlayerTopBar(coordinator: PlaybackCoordinator, onClose: () -> Unit, onLyrics: (() -> Unit)? = null) {
+private fun PlayerTopBar(
+    coordinator: PlaybackCoordinator,
+    onClose: () -> Unit,
+    onLyrics: (() -> Unit)? = null,
+    background: Color = DesignColors.Surface,
+) {
     val player = coordinator.player
     Row(
         // Paddings/gaps shave the ActionIcon hit-inset (8dp) so the glyphs keep the bar's metrics.
         Modifier.fillMaxWidth()
-            .background(DesignColors.Surface)
+            .background(background)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
