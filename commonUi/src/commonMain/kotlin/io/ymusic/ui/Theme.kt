@@ -221,6 +221,70 @@ private val SonoraAmoledDesignColors = SonoraDarkDesignColors.copy(
     SettingsCard = Color(0xFF0D100D),
 )
 
+private val SonoraMidnightDesignColors = SonoraDarkDesignColors.copy(
+    Accent = Color(0xFF9E8CFF),
+    OnAccent = Color(0xFF100A24),
+    Surface = Color(0xFF0A0D18),
+    SurfaceDim = Color(0xFF101424),
+    SurfaceElevated = Color(0xFF171D33),
+    SettingsCard = Color(0xFF141A2E),
+    FieldPill = Color(0xFF1E2540),
+    Placeholder = Color(0xFF232A45),
+    PlaceholderDim = Color(0xFF1B2138),
+    Divider = Color(0xFF1C233B),
+    DividerMini = Color(0xFF232B47),
+    Outline = Color(0xFF47517A),
+    OutlineSoft = Color(0xFF313959),
+)
+
+private val SonoraOceanDesignColors = SonoraDarkDesignColors.copy(
+    Accent = Color(0xFF38D9FF),
+    OnAccent = Color(0xFF041A22),
+    Surface = Color(0xFF071116),
+    SurfaceDim = Color(0xFF0B181F),
+    SurfaceElevated = Color(0xFF11232D),
+    SettingsCard = Color(0xFF0F1F28),
+    FieldPill = Color(0xFF182D39),
+    Placeholder = Color(0xFF1D3340),
+    PlaceholderDim = Color(0xFF152731),
+    Divider = Color(0xFF152934),
+    DividerMini = Color(0xFF1B323F),
+    Outline = Color(0xFF3F6173),
+    OutlineSoft = Color(0xFF2A4452),
+)
+
+private val SonoraCrimsonDesignColors = SonoraDarkDesignColors.copy(
+    Accent = Color(0xFFFF5C77),
+    OnAccent = Color(0xFF1F060C),
+    Surface = Color(0xFF140B0E),
+    SurfaceDim = Color(0xFF1B0F13),
+    SurfaceElevated = Color(0xFF26151B),
+    SettingsCard = Color(0xFF211218),
+    FieldPill = Color(0xFF301B22),
+    Placeholder = Color(0xFF361F27),
+    PlaceholderDim = Color(0xFF2B181F),
+    Divider = Color(0xFF2B171E),
+    DividerMini = Color(0xFF331C24),
+    Outline = Color(0xFF6B3F4E),
+    OutlineSoft = Color(0xFF4C2B36),
+)
+
+private val SonoraAmberDesignColors = SonoraDarkDesignColors.copy(
+    Accent = Color(0xFFFFB74D),
+    OnAccent = Color(0xFF1E1304),
+    Surface = Color(0xFF120E09),
+    SurfaceDim = Color(0xFF19130C),
+    SurfaceElevated = Color(0xFF241C12),
+    SettingsCard = Color(0xFF1F1810),
+    FieldPill = Color(0xFF2E2418),
+    Placeholder = Color(0xFF34291B),
+    PlaceholderDim = Color(0xFF292015),
+    Divider = Color(0xFF2A2116),
+    DividerMini = Color(0xFF33281B),
+    Outline = Color(0xFF69533B),
+    OutlineSoft = Color(0xFF4A3B2A),
+)
+
 private val SonoraTypography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.copy(
@@ -264,10 +328,11 @@ private val SonoraTypography = Typography().let { base ->
     )
 }
 
-/** [AppSettings.theme] value → whether the UI is dark; "" follows the system (or dark-first for SONORA). */
+/** [AppSettings.theme] value → whether the UI is dark; "" is dark-first for SONORA, "system" follows OS. */
 fun isDarkTheme(theme: String, systemDark: Boolean, brand: AppBrand = AppBrand.YMusic): Boolean = when (theme) {
     "light" -> false
-    "dark", "amoled" -> true
+    "system" -> systemDark
+    "dark", "amoled", "midnight", "ocean", "crimson", "amber" -> true
     else -> if (brand == AppBrand.Sonora) true else systemDark
 }
 
@@ -334,6 +399,10 @@ fun designPaletteFor(
 ): DesignPalette {
     val base = when {
         brand == AppBrand.Sonora && theme == "amoled" -> SonoraAmoledDesignColors
+        brand == AppBrand.Sonora && theme == "midnight" -> SonoraMidnightDesignColors
+        brand == AppBrand.Sonora && theme == "ocean" -> SonoraOceanDesignColors
+        brand == AppBrand.Sonora && theme == "crimson" -> SonoraCrimsonDesignColors
+        brand == AppBrand.Sonora && theme == "amber" -> SonoraAmberDesignColors
         brand == AppBrand.Sonora && isDarkTheme(theme, systemDark, brand) -> SonoraDarkDesignColors
         brand == AppBrand.Sonora -> SonoraLightDesignColors
         theme == "amoled" -> AmoledDesignColors

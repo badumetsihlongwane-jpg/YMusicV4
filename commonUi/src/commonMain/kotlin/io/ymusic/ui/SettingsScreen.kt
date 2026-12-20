@@ -146,10 +146,23 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
     TrackScroll { scrollState.canScrollBackward }
     Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
         SettingsSection(Res.string.settings_section_appearance) {
-            ThemeRow(
-                current = theme,
-                onSelect = { value -> scope.launch { graph.settings.put(AppSettings.theme, value) } },
-            )
+            if (graph.brand == AppBrand.Sonora) {
+                SonoraThemeGrid(
+                    currentTheme = theme,
+                    onSelect = { value ->
+                        scope.launch {
+                            graph.settings.put(AppSettings.theme, value)
+                            graph.settings.put(AppSettings.themeAccent, "")
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = 12.dp),
+                )
+            } else {
+                ThemeRow(
+                    current = theme,
+                    onSelect = { value -> scope.launch { graph.settings.put(AppSettings.theme, value) } },
+                )
+            }
             AccentRow(
                 current = if (accent.isBlank()) DesignColors.Accent else accentColorOf(accent, graph.brand),
                 defaultAccent = defaultAccentFor(graph.brand),

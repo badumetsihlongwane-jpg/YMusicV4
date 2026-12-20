@@ -37,4 +37,21 @@ class SonoraThemeTest {
         assertFalse(isDarkTheme(theme = "", systemDark = false, brand = AppBrand.YMusic))
         assertTrue(isDarkTheme(theme = "", systemDark = true, brand = AppBrand.YMusic))
     }
+
+    @Test
+    fun sonora_curated_themes_and_system_mode_meet_contrast_requirements() {
+        val darkThemes = listOf("dark", "midnight", "ocean", "crimson", "amber", "amoled")
+        for (key in darkThemes) {
+            assertTrue(isDarkTheme(theme = key, systemDark = false, brand = AppBrand.Sonora), "$key should be dark")
+            val palette = designPaletteFor(theme = key, systemDark = false, brand = AppBrand.Sonora)
+            assertTrue(palette.isDark, "$key palette should be dark")
+            assertTrue(palette.isSonora)
+            assertTrue(
+                contrastRatio(palette.Accent, palette.OnAccent) >= 4.5f,
+                "$key accent/onAccent contrast must meet WCAG AA",
+            )
+        }
+        assertFalse(isDarkTheme(theme = "system", systemDark = false, brand = AppBrand.Sonora))
+        assertTrue(isDarkTheme(theme = "system", systemDark = true, brand = AppBrand.Sonora))
+    }
 }
