@@ -1112,4 +1112,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Покупки проходят через наше приложение Support Development в Google Play. Оно платное: вместе с ним ваш аккаунт получает Премиум и билеты ymix. Если оно уже установлено, обновите его.</string>
     <string name="ymix_store_app_open">Открыть Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Доброе утро</string>
+    <string name="sonora_greeting_afternoon">Добрый день</string>
+    <string name="sonora_greeting_evening">Добрый вечер</string>
+    <string name="sonora_liked_songs">Любимые треки</string>
+    <string name="sonora_liked_songs_empty">Нажмите на сердечко у любого трека, чтобы сохранить его здесь.</string>
+    <string name="sonora_local_music">Локальная музыка</string>
+    <string name="sonora_now_playing_player">Плеер</string>
+    <string name="sonora_now_playing_lyrics">Текст</string>
+    <string name="sonora_now_playing_queue">Очередь</string>
+    <string name="sonora_lyrics_unavailable">Для этого трека нет синхронизированного текста или субтитров</string>
+    <string name="sonora_like_track">Нравится</string>
+    <string name="sonora_unlike_track">Убрать из любимых</string>
+    <string name="sonora_added_to_liked">Добавлено в любимые треки</string>
+    <string name="sonora_removed_from_liked">Удалено из любимых треков</string>
+    <string name="sonora_playlist_description_hint">Описание (необязательно)</string>
+    <string name="sonora_playlist_edit_details">Изменить детали</string>
 </resources>

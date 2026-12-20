@@ -1007,4 +1007,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">구매는 Google Play의 Support Development 앱을 통해 이루어져요. 유료 앱이며, 구매하면 계정에 프리미엄과 ymix 티켓도 드려요. 이미 설치되어 있다면 업데이트해 주세요.</string>
     <string name="ymix_store_app_open">Google Play 열기</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">좋은 아침입니다</string>
+    <string name="sonora_greeting_afternoon">좋은 오후입니다</string>
+    <string name="sonora_greeting_evening">좋은 저녁입니다</string>
+    <string name="sonora_liked_songs">좋아요 표시한 곡</string>
+    <string name="sonora_liked_songs_empty">곡의 하트를 눌러 여기에 저장하세요.</string>
+    <string name="sonora_local_music">로컬 음악</string>
+    <string name="sonora_now_playing_player">플레이어</string>
+    <string name="sonora_now_playing_lyrics">가사</string>
+    <string name="sonora_now_playing_queue">재생목록</string>
+    <string name="sonora_lyrics_unavailable">이 트랙에는 동기화된 자막이나 가사가 없습니다</string>
+    <string name="sonora_like_track">좋아요</string>
+    <string name="sonora_unlike_track">좋아요 취소</string>
+    <string name="sonora_added_to_liked">좋아요 표시한 곡에 추가됨</string>
+    <string name="sonora_removed_from_liked">좋아요 표시한 곡에서 제거됨</string>
+    <string name="sonora_playlist_description_hint">설명(선택 사항)</string>
+    <string name="sonora_playlist_edit_details">세부정보 편집</string>
 </resources>

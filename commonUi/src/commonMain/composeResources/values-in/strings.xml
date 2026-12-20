@@ -1007,4 +1007,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Pembelian dilakukan lewat aplikasi kami, Support Development, di Google Play. Aplikasinya berbayar: dengan membelinya, akunmu juga mendapat Premium dan tiket ymix. Kalau sudah punya, perbarui aplikasinya.</string>
     <string name="ymix_store_app_open">Buka Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Selamat pagi</string>
+    <string name="sonora_greeting_afternoon">Selamat siang</string>
+    <string name="sonora_greeting_evening">Selamat malam</string>
+    <string name="sonora_liked_songs">Lagu disukai</string>
+    <string name="sonora_liked_songs_empty">Ketuk ikon hati di lagu mana saja untuk menyimpannya di sini.</string>
+    <string name="sonora_local_music">Musik lokal</string>
+    <string name="sonora_now_playing_player">Pemutar</string>
+    <string name="sonora_now_playing_lyrics">Lirik</string>
+    <string name="sonora_now_playing_queue">Antrean</string>
+    <string name="sonora_lyrics_unavailable">Tidak ada lirik atau teks tersinkronisasi untuk lagu ini</string>
+    <string name="sonora_like_track">Sukai lagu</string>
+    <string name="sonora_unlike_track">Hapus dari Lagu disukai</string>
+    <string name="sonora_added_to_liked">Ditambahkan ke Lagu disukai</string>
+    <string name="sonora_removed_from_liked">Dihapus dari Lagu disukai</string>
+    <string name="sonora_playlist_description_hint">Deskripsi (opsional)</string>
+    <string name="sonora_playlist_edit_details">Edit detail</string>
 </resources>

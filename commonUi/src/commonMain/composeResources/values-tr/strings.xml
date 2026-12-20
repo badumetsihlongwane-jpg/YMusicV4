@@ -1042,4 +1042,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Satın alımlar Google Play'deki Support Development uygulamamız üzerinden yapılır. Ücretli bir uygulamadır: satın alırsan hesabın Premium ve ymix biletleri de kazanır. Zaten varsa güncelle.</string>
     <string name="ymix_store_app_open">Google Play'i aç</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Günaydın</string>
+    <string name="sonora_greeting_afternoon">İyi günler</string>
+    <string name="sonora_greeting_evening">İyi akşamlar</string>
+    <string name="sonora_liked_songs">Beğenilen şarkılar</string>
+    <string name="sonora_liked_songs_empty">Buraya kaydetmek için herhangi bir şarkıdaki kalbe dokun.</string>
+    <string name="sonora_local_music">Yerel müzik</string>
+    <string name="sonora_now_playing_player">Oynatıcı</string>
+    <string name="sonora_now_playing_lyrics">Şarkı sözleri</string>
+    <string name="sonora_now_playing_queue">Sıra</string>
+    <string name="sonora_lyrics_unavailable">Bu parça için senkronize altyazı veya şarkı sözü yok</string>
+    <string name="sonora_like_track">Şarkıyı beğen</string>
+    <string name="sonora_unlike_track">Beğenilenlerden kaldır</string>
+    <string name="sonora_added_to_liked">Beğenilen şarkılara eklendi</string>
+    <string name="sonora_removed_from_liked">Beğenilen şarkılardan kaldırıldı</string>
+    <string name="sonora_playlist_description_hint">Açıklama (isteğe bağlı)</string>
+    <string name="sonora_playlist_edit_details">Ayrıntıları düzenle</string>
 </resources>

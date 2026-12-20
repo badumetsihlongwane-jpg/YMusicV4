@@ -1128,4 +1128,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Việc mua được thực hiện qua ứng dụng Support Development của chúng tôi trên Google Play. Đây là ứng dụng trả phí: khi mua, tài khoản của bạn cũng được Premium và vé ymix. Nếu bạn đã có, hãy cập nhật.</string>
     <string name="ymix_store_app_open">Mở Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Chào buổi sáng</string>
+    <string name="sonora_greeting_afternoon">Chào buổi chiều</string>
+    <string name="sonora_greeting_evening">Chào buổi tối</string>
+    <string name="sonora_liked_songs">Bài hát đã thích</string>
+    <string name="sonora_liked_songs_empty">Chạm vào biểu tượng trái tim trên bất kỳ bài hát nào để lưu tại đây.</string>
+    <string name="sonora_local_music">Nhạc trên máy</string>
+    <string name="sonora_now_playing_player">Trình phát</string>
+    <string name="sonora_now_playing_lyrics">Lời bài hát</string>
+    <string name="sonora_now_playing_queue">Danh sách chờ</string>
+    <string name="sonora_lyrics_unavailable">Không có lời bài hát hoặc phụ đề đồng bộ cho bản nhạc này</string>
+    <string name="sonora_like_track">Thích bài hát</string>
+    <string name="sonora_unlike_track">Bỏ khỏi bài hát đã thích</string>
+    <string name="sonora_added_to_liked">Đã thêm vào Bài hát đã thích</string>
+    <string name="sonora_removed_from_liked">Đã xóa khỏi Bài hát đã thích</string>
+    <string name="sonora_playlist_description_hint">Mô tả (không bắt buộc)</string>
+    <string name="sonora_playlist_edit_details">Chỉnh sửa chi tiết</string>
 </resources>

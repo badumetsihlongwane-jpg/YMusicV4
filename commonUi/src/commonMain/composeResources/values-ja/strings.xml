@@ -1007,4 +1007,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">購入はGoogle PlayのアプリSupport Developmentを通して行います。有料アプリで、購入するとアカウントにプレミアムとymixのチケットも付きます。すでにお持ちの場合は、更新してください。</string>
     <string name="ymix_store_app_open">Google Playを開く</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">おはようございます</string>
+    <string name="sonora_greeting_afternoon">こんにちは</string>
+    <string name="sonora_greeting_evening">こんばんは</string>
+    <string name="sonora_liked_songs">お気に入りの曲</string>
+    <string name="sonora_liked_songs_empty">曲のハートをタップするとここに保存されます。</string>
+    <string name="sonora_local_music">ローカル音楽</string>
+    <string name="sonora_now_playing_player">プレーヤー</string>
+    <string name="sonora_now_playing_lyrics">歌詞</string>
+    <string name="sonora_now_playing_queue">キュー</string>
+    <string name="sonora_lyrics_unavailable">この曲の同期歌詞または字幕はありません</string>
+    <string name="sonora_like_track">お気に入りに追加</string>
+    <string name="sonora_unlike_track">お気に入りから削除</string>
+    <string name="sonora_added_to_liked">お気に入りの曲に追加しました</string>
+    <string name="sonora_removed_from_liked">お気に入りの曲から削除しました</string>
+    <string name="sonora_playlist_description_hint">説明（任意）</string>
+    <string name="sonora_playlist_edit_details">詳細を編集</string>
 </resources>

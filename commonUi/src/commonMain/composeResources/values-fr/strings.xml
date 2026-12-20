@@ -1077,4 +1077,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Les achats passent par notre application Support Development sur Google Play. Elle est payante : en l'achetant, votre compte reçoit aussi Premium et des tickets ymix. Si vous l'avez déjà, mettez-la à jour.</string>
     <string name="ymix_store_app_open">Ouvrir Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Bonjour</string>
+    <string name="sonora_greeting_afternoon">Bon après-midi</string>
+    <string name="sonora_greeting_evening">Bonsoir</string>
+    <string name="sonora_liked_songs">Titres likés</string>
+    <string name="sonora_liked_songs_empty">Appuyez sur le cœur d’un titre pour l’enregistrer ici.</string>
+    <string name="sonora_local_music">Musique locale</string>
+    <string name="sonora_now_playing_player">Lecteur</string>
+    <string name="sonora_now_playing_lyrics">Paroles</string>
+    <string name="sonora_now_playing_queue">File d’attente</string>
+    <string name="sonora_lyrics_unavailable">Aucune parole ni aucun sous-titre synchronisé pour ce titre</string>
+    <string name="sonora_like_track">Aimer le titre</string>
+    <string name="sonora_unlike_track">Retirer des titres likés</string>
+    <string name="sonora_added_to_liked">Ajouté aux titres likés</string>
+    <string name="sonora_removed_from_liked">Retiré des titres likés</string>
+    <string name="sonora_playlist_description_hint">Description (facultative)</string>
+    <string name="sonora_playlist_edit_details">Modifier les détails</string>
 </resources>

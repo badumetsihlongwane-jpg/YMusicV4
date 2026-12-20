@@ -1314,4 +1314,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">تتم عمليات الشراء عبر تطبيقنا Support Development على Google Play. إنه تطبيق مدفوع، وشراؤه يمنح حسابك أيضًا بريميوم وتذاكر ymix. إذا كان لديك بالفعل، فحدّثه.</string>
     <string name="ymix_store_app_open">فتح Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">صباح الخير</string>
+    <string name="sonora_greeting_afternoon">مساء الخير</string>
+    <string name="sonora_greeting_evening">مساء الخير</string>
+    <string name="sonora_liked_songs">الأغاني المفضلة</string>
+    <string name="sonora_liked_songs_empty">اضغط على رمز القلب في أي أغنية لحفظها هنا.</string>
+    <string name="sonora_local_music">الموسيقى المحلية</string>
+    <string name="sonora_now_playing_player">المشغّل</string>
+    <string name="sonora_now_playing_lyrics">الكلمات</string>
+    <string name="sonora_now_playing_queue">قائمة الانتظار</string>
+    <string name="sonora_lyrics_unavailable">لا توجد كلمات أو ترجمة متزامنة لهذا المقطع</string>
+    <string name="sonora_like_track">أعجبني</string>
+    <string name="sonora_unlike_track">إزالة من الأغاني المفضلة</string>
+    <string name="sonora_added_to_liked">تمت الإضافة إلى الأغاني المفضلة</string>
+    <string name="sonora_removed_from_liked">تمت الإزالة من الأغاني المفضلة</string>
+    <string name="sonora_playlist_description_hint">الوصف (اختياري)</string>
+    <string name="sonora_playlist_edit_details">تعديل التفاصيل</string>
 </resources>

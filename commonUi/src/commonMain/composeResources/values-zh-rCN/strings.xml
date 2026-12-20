@@ -1007,4 +1007,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">购买通过我们在 Google Play 上的 Support Development 应用进行。这是付费应用：购买后，您的账号还会获得高级会员和 ymix 票。如果已安装，请更新。</string>
     <string name="ymix_store_app_open">打开 Google Play</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">早上好</string>
+    <string name="sonora_greeting_afternoon">下午好</string>
+    <string name="sonora_greeting_evening">晚上好</string>
+    <string name="sonora_liked_songs">我喜欢的音乐</string>
+    <string name="sonora_liked_songs_empty">点击任意歌曲上的心形图标即可保存在这里。</string>
+    <string name="sonora_local_music">本地音乐</string>
+    <string name="sonora_now_playing_player">播放器</string>
+    <string name="sonora_now_playing_lyrics">歌词</string>
+    <string name="sonora_now_playing_queue">播放队列</string>
+    <string name="sonora_lyrics_unavailable">此曲目暂无同步字幕或歌词</string>
+    <string name="sonora_like_track">喜欢此歌曲</string>
+    <string name="sonora_unlike_track">取消喜欢</string>
+    <string name="sonora_added_to_liked">已添加到我喜欢的音乐</string>
+    <string name="sonora_removed_from_liked">已从我喜欢的音乐移除</string>
+    <string name="sonora_playlist_description_hint">简介（可选）</string>
+    <string name="sonora_playlist_edit_details">编辑详情</string>
 </resources>

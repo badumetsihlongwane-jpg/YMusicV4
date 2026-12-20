@@ -1042,4 +1042,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">खरीदारी Google Play पर हमारे Support Development ऐप से होती है। यह पेड ऐप है: इसे खरीदने पर आपके खाते को प्रीमियम और ymix टिकट भी मिलते हैं। अगर यह पहले से है, तो इसे अपडेट करें।</string>
     <string name="ymix_store_app_open">Google Play खोलें</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">सुप्रभात</string>
+    <string name="sonora_greeting_afternoon">नमस्कार</string>
+    <string name="sonora_greeting_evening">शुभ संध्या</string>
+    <string name="sonora_liked_songs">पसंदीदा गाने</string>
+    <string name="sonora_liked_songs_empty">किसी भी गाने को यहाँ सहेजने के लिए दिल आइकन पर टैप करें।</string>
+    <string name="sonora_local_music">स्थानीय संगीत</string>
+    <string name="sonora_now_playing_player">प्लेयर</string>
+    <string name="sonora_now_playing_lyrics">बोल</string>
+    <string name="sonora_now_playing_queue">कतार</string>
+    <string name="sonora_lyrics_unavailable">इस ट्रैक के लिए कोई सिंक बोल या कैप्शन उपलब्ध नहीं हैं</string>
+    <string name="sonora_like_track">गाना पसंद करें</string>
+    <string name="sonora_unlike_track">पसंदीदा गानों से हटाएँ</string>
+    <string name="sonora_added_to_liked">पसंदीदा गानों में जोड़ा गया</string>
+    <string name="sonora_removed_from_liked">पसंदीदा गानों से हटाया गया</string>
+    <string name="sonora_playlist_description_hint">विवरण (वैकल्पिक)</string>
+    <string name="sonora_playlist_edit_details">विवरण संपादित करें</string>
 </resources>

@@ -1042,4 +1042,21 @@
     <string name="ymix_store_app_title">Support Development</string>
     <string name="ymix_store_app_body">Aankopen gaan via onze app Support Development op Google Play. Dat is een betaalde app: als je hem koopt, krijgt je account ook Premium en ymix-tickets. Heb je hem al, werk hem dan bij.</string>
     <string name="ymix_store_app_open">Google Play openen</string>
+    <!-- SONORA listening surfaces -->
+    <string name="sonora_greeting_morning">Good morning</string>
+    <string name="sonora_greeting_afternoon">Good afternoon</string>
+    <string name="sonora_greeting_evening">Good evening</string>
+    <string name="sonora_liked_songs">Liked songs</string>
+    <string name="sonora_liked_songs_empty">Tap the heart on any song to save it here for quick access.</string>
+    <string name="sonora_local_music">Local music</string>
+    <string name="sonora_now_playing_player">Player</string>
+    <string name="sonora_now_playing_lyrics">Lyrics</string>
+    <string name="sonora_now_playing_queue">Queue</string>
+    <string name="sonora_lyrics_unavailable">No synced captions or lyrics available for this track</string>
+    <string name="sonora_like_track">Like song</string>
+    <string name="sonora_unlike_track">Remove from Liked songs</string>
+    <string name="sonora_added_to_liked">Added to Liked songs</string>
+    <string name="sonora_removed_from_liked">Removed from Liked songs</string>
+    <string name="sonora_playlist_description_hint">Description (optional)</string>
+    <string name="sonora_playlist_edit_details">Edit details</string>
 </resources>
