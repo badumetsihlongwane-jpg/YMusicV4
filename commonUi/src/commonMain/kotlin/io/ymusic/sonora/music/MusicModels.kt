@@ -155,7 +155,7 @@ data class MusicSearchResults(
 object RecordingMatcher {
     private const val DURATION_TOLERANCE_MS = 7_500L
     private val BRACKETED_DECORATION = Regex(
-        """[\(\[](official|lyric|lyrics|audio|video|music video|hd|4k|hq|visualizer|explicit|clean|remastered|live|feat\.?[^\)\]]*|ft\.?[^\)\]]*)[\)\]]""",
+        """[\(\[](official[^\)\]]*|lyric[^\)\]]*|audio[^\)\]]*|video[^\)\]]*|music video[^\)\]]*|hd|4k|hq|visualizer[^\)\]]*|explicit|clean|remaster[^\)\]]*|live[^\)\]]*|feat\.?[^\)\]]*|ft\.?[^\)\]]*)[\)\]]""",
         RegexOption.IGNORE_CASE,
     )
     private val FEAT_TAIL = Regex("""\b(feat\.?|ft\.?|featuring)\b.*$""", RegexOption.IGNORE_CASE)
