@@ -23,7 +23,7 @@ Module detail for the one-line summary in the root [`AGENTS.md`](../AGENTS.md) �
 
 - **Assets** — needs the built `engine-js` bundle in the jar.
 
-- **macOS icon** — `ymusic.icns` is the `CFBundleIconFile`; macOS 26+ draws `CFBundleIconName` from `macos/Assets.car` instead, compiled from the Icon Composer source `macos/YMusic.icon` by `macos/build-icon.sh` (Xcode 26). The build copies the committed `.car` into the bundle after jpackage and re-signs it. Edit the `.icon`, rerun the script, and commit both.
+- **macOS icon & SONORA brand** — Desktop boots with `AppBrand.Sonora`, dark-first SONORA palette, `SONORA` window title, and `sonora.icns` as `CFBundleIconFile` (upstream `macos/Assets.car` is skipped so macOS displays SONORA's waveform badge). Build a local macOS `.app` and `.dmg` with `./gradlew :desktopApp:createDistributable :desktopApp:packageDmg` (requires a JDK 17+ with `jpackage` and a sibling `../ffmpeg-build/out/macos-<arch>` pack).
 
 ## Open With
 

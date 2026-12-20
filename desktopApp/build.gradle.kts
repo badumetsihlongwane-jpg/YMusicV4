@@ -205,13 +205,25 @@ fun relinkMacJni(jni: File) {
         check(process.waitFor() == 0) { "${command.joinToString(" ")} failed: $output" }
         return output
     }
-    val fullVersion = Regex("""@rpath/(lib\w+)\.(\d+)\.\d+\.\d+\.dylib""")
-    val changes = fullVersion.findAll(exec("otool", "-L", jni.path))
-        .flatMap { listOf("-change", it.value, "@rpath/${it.groupValues[1]}.${it.groupValues[2]}.dylib") }
+    // Rewrite any FFmpeg libav*/libsw* dependency (full-version @rpath or relative/absolute build path)
+    // to the staged soname under @rpath so libmseffmpegjni.dylib loads cleanly inside the .app bundle.
+    val ffmpegDep = Regex("""(?m)^\t(\S*/(lib(?:av|sw)\w+)\.(\d+)(?:\.\d+\.\d+)?\.dylib)\s+\(""")
+    val changes = ffmpegDep.findAll(exec("otool", "-L", jni.path))
+        .mapNotNull { match ->
+            val current = match.groupValues[1]
+            val target = "@rpath/${match.groupValues[2]}.${match.groupValues[3]}.dylib"
+            if (current == target) null else listOf("-change", current, target)
+        }
+        .flatten()
+        .toList()
+    if (changes.isNotEmpty()) exec("install_name_tool", *changes.toTypedArray(), jni.path)
+    // Duplicate LC_RPATH entries cannot be deleted in a single install_name_tool invocation.
     val absoluteRpaths = Regex("""(?m)^\s+path (/\S+) \(offset""").findAll(exec("otool", "-l", jni.path))
-        .flatMap { listOf("-delete_rpath", it.groupValues[1]) }
-    val args = (changes + absoluteRpaths).toList()
-    if (args.isNotEmpty()) exec("install_name_tool", *args.toTypedArray(), jni.path)
+        .map { it.groupValues[1] }
+        .toList()
+    for (rpath in absoluteRpaths) {
+        exec("install_name_tool", "-delete_rpath", rpath, jni.path)
+    }
     exec("codesign", "--force", "--sign", "-", jni.path)
 }
 
@@ -375,24 +387,20 @@ compose.desktop {
         }
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "YMusic"
+            packageName = "SONORA"
             packageVersion = desktopVersion
-            description = "Music player"
-            vendor = "YMusic"
+            description = "SONORA music player"
+            vendor = "SONORA"
             macOS {
                 // Stable across releases: the updater and Gatekeeper both identify the app by it.
                 bundleID = "io.ymusic.desktop"
                 minimumSystemVersion = Versions.macosMin
-                // The rounded-square dock tile; the runtime Taskbar icon (dev runs) is the same
-                // artwork from src/jvmMain/resources/ymusic_dock.png. macOS 26+ draws the
-                // CFBundleIconName icon from macos/Assets.car instead (installMacIconAssets).
-                iconFile.set(project.file("ymusic.icns"))
+                // Native multi-resolution SONORA macOS app icon (generated from the waveform badge).
+                iconFile.set(project.file("sonora.icns"))
                 // ymusic:// links open the app (Main.kt's open-URI handler takes them). Media files
                 // list it under Open With (its open-file handler); Alternate never claims a default.
                 infoPlist {
                     extraKeysRawXml = """
-                        <key>CFBundleIconName</key>
-                        <string>YMusic</string>
                         <key>CFBundleURLTypes</key>
                         <array>
                             <dict>
@@ -516,32 +524,8 @@ val linuxMimeTypes = listOf(
 /** `macos-x64`, `windows-x64`, …: the update service's platform key, and the installer's suffix. */
 val hostPlatform = "$hostOs-${if (hostArm64) "arm64" else "x64"}"
 
-// macOS 26 re-renders a bundle that has only an .icns into a flat Liquid Glass tile, dropping
-// the rings. Assets.car is compiled from macos/YMusic.icon (macos/build-icon.sh, needs Xcode 26);
-// jpackage cannot place it in Contents/Resources, so it goes in after, and the outer seal it
-// breaks is re-signed with the same identity, entitlements and flags.
-val macIconAssets = project.file("macos/Assets.car")
-if (hostOs == "macos") {
-    tasks.withType<AbstractJPackageTask>().matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
-        val signingIdentity = macSigningIdentity()
-        inputs.file(macIconAssets)
-        inputs.property("macIconSigningIdentity", signingIdentity)
-        doLast("installMacIconAssets") {
-            val app = destinationDir.get().asFile.listFiles().orEmpty().single { it.name.endsWith(".app") }
-            macIconAssets.copyTo(File(app, "Contents/Resources/Assets.car"), overwrite = true)
-            val identity = signingIdentity.ifBlank { "-" }
-            val command = listOf(
-                "codesign", "--force", "--sign", identity,
-                if (identity == "-") "--timestamp=none" else "--timestamp",
-                "--preserve-metadata=identifier,entitlements,requirements,flags,runtime",
-                app.path,
-            )
-            val process = ProcessBuilder(command).redirectErrorStream(true).start()
-            val output = process.inputStream.readBytes().decodeToString()
-            check(process.waitFor() == 0) { "re-signing ${app.name} failed: $output" }
-        }
-    }
-}
+// SONORA ships its own multi-resolution sonora.icns bundle icon; we intentionally skip
+// copying upstream's macos/Assets.car (which carries the YMusic Liquid Glass icon).
 
 // jpackage's .deb templates have no Homepage (App Center's "Developer website") and no StartupWMClass
 // (GNOME matches our windows to the menu entry by it), so the package is unpacked, both added, and rebuilt.
@@ -620,10 +604,10 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
 }
 
 // The host's installer under a name that says what it is for, ready for sign-app-update.mjs:
-//   ./gradlew :desktopApp:releaseInstaller   →   build/release/YMusic-<version>-<platform>.<dmg|exe|deb>
+//   ./gradlew :desktopApp:releaseInstaller   →   build/release/SONORA-<version>-<platform>.<dmg|exe|deb>
 tasks.register<Copy>("releaseInstaller") {
     group = "distribution"
-    description = "Package the release installer for this OS/arch and name it YMusic-<version>-<platform>."
+    description = "Package the release installer for this OS/arch and name it SONORA-<version>-<platform>."
     val (task, dir, ext) = when (hostOs) {
         "macos" -> Triple("packageReleaseDmg", "dmg", "dmg")
         "windows" -> Triple("packageReleaseInnoSetup", "innosetup", "exe")
@@ -632,7 +616,7 @@ tasks.register<Copy>("releaseInstaller") {
     dependsOn(task)
     from(layout.buildDirectory.dir("compose/binaries/main-release/$dir"))
     include("*.$ext")
-    rename { "YMusic-$desktopVersion-$hostPlatform.$ext" }
+    rename { "SONORA-$desktopVersion-$hostPlatform.$ext" }
     into(layout.buildDirectory.dir("release"))
 }
 

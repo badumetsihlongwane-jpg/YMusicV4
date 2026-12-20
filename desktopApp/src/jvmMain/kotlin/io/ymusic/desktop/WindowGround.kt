@@ -58,4 +58,4 @@ fun FrameWindowScope.followRendererTransparency() {
 
 /** The ground a window should wear, for a given appearance. */
 fun groundColorFor(dark: Boolean): Color =
-    if (dark) io.ymusic.ui.DarkDesignColors.Surface else io.ymusic.ui.LightDesignColors.SurfaceElevated
+    io.ymusic.ui.designPaletteFor(if (dark) "dark" else "light", dark, brand = io.ymusic.ui.AppBrand.Sonora).Surface

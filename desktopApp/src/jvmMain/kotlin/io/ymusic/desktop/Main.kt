@@ -87,7 +87,6 @@ import com.sun.jna.Native
 import io.sentry.kotlin.multiplatform.Sentry
 import io.ymusic.desktop.media.MacDock
 import io.ymusic.desktop.media.connectMediaSession
-import io.ymusic.desktop.resources.ymusic_logo_dock
 import io.ymusic.desktop.update.DesktopAppUpdates
 import io.ymusic.desktop.update.UpdateService
 import io.ymusic.desktop.update.desktopArch
@@ -152,6 +151,7 @@ import io.ymusic.telemetry.shareLogTraceWithSentry
 import io.ymusic.ui.APP_HTTP_TIMEOUT
 import io.ymusic.ui.ActionIcon
 import io.ymusic.ui.App
+import io.ymusic.ui.AppBrand
 import io.ymusic.ui.AppGraph
 import io.ymusic.ui.AppHttpClients
 import io.ymusic.ui.CatalogueScreen
@@ -183,6 +183,7 @@ import io.ymusic.ui.resources.error_generic
 import io.ymusic.ui.resources.folder_picker_title
 import io.ymusic.ui.resources.playlist_menu_backup
 import io.ymusic.ui.resources.playlist_menu_restore
+import io.ymusic.ui.resources.sonora_logo_square
 import io.ymusic.ui.resources.sound_volume
 import io.ymusic.ui.resources.ymusic_logo
 import io.ymusic.ui.showsPause
@@ -523,7 +524,8 @@ fun main(args: Array<String>) {
             // Dock ignores Window(icon=). Vector is 192dp; Density(1024/192) makes the
             // VectorPainter cache 1024px. Size must stay 192: macOS getResolutionVariants
             // rasterizes size and size*density (Size(1024) was a 5461px / 113MB CGImage).
-            val dockTile = painterResource(io.ymusic.desktop.resources.Res.drawable.ymusic_logo_dock)
+            val bootLogo = painterResource(Res.drawable.sonora_logo_square)
+            val dockTile = bootLogo
             LaunchedEffect(dockTile) {
                 runCatching {
                     if (java.awt.Taskbar.isTaskbarSupported()) {
@@ -561,9 +563,9 @@ fun main(args: Array<String>) {
                 if (graph?.player?.queue?.value?.items?.isNotEmpty() == true) windowVisible = false else quit()
             }
             val themePref by settings.flow(AppSettings.theme).collectAsState()
-            val darkBar = isDarkTheme(themePref, isSystemInDarkTheme())
+            val darkBar = isDarkTheme(themePref, isSystemInDarkTheme(), AppBrand.Sonora)
             val accentPref by settings.flow(AppSettings.themeAccent).collectAsState()
-            val palette = designPaletteFor(themePref, isSystemInDarkTheme(), accentPref)
+            val palette = designPaletteFor(themePref, isSystemInDarkTheme(), accentPref, AppBrand.Sonora)
             val frameBorder =
                 if (darkBar) Color.White.copy(alpha = 0.14f) else palette.OutlineSoft
             CompositionLocalProvider(LocalAppWindow provides window) {
@@ -842,7 +844,7 @@ fun main(args: Array<String>) {
         }
         if (!quitting && (queueNotEmpty || !windowVisible)) {
             PlayerTray(
-                painterResource(Res.drawable.ymusic_logo),
+                painterResource(Res.drawable.sonora_logo_square),
                 rootLogger.fork("tray"),
                 menu = playerMenu.takeUnless { isMac },
             ) { point ->
@@ -1260,6 +1262,7 @@ private suspend fun buildGraph(
         createDocument = { name, _ -> pickSaveFile(name)?.let { file -> withContext(Dispatchers.IO) { FileSystem.SYSTEM.sink(file.toOkioPath()) } } },
         openDocument = { _ -> pickOpenFile()?.let { file -> withContext(Dispatchers.IO) { FileSystem.SYSTEM.source(file.toOkioPath()) } } },
         windowResizing = windowResizing,
+        brand = AppBrand.Sonora,
     ) { modifier ->
         DesktopPlayerSurface(windowResizing, player.status, modifier)
     }
