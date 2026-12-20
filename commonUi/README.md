@@ -8,7 +8,11 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   (live suggestions, paged results) over `:dynamic-engine`'s `yt` task methods; LibraryScreen over `:media-store`
   flows; the persistent mini-player + full Now Playing (transport, sleep timer, capability selectors, queue).
 - **Branding** — `AppGraph.brand` defaults to YMusic; the Android shell selects SONORA, which supplies its own
-  palette, typography, logo, and touch Home/Search/Library navigation over the same live screens and player state.
+  dark-first palette, typography, logo, Home greeting/quick-access header, floating mini-player, audio-first Now
+  Playing (blurred artwork backdrop + Player/Lyrics/Queue modes), Artist/Album/Playlist hero headers, touch
+  Home/Search/Library navigation, and the provider-independent music domain (`io.ymusic.sonora.music`: canonical
+  track identity, recording matching, source resolution/availability tracking, unified repository, `PlaybackController`,
+  offline Liked Songs, and playlist descriptions) over the same live engines and player state.
 
 - **Now Playing layouts** — a tall window stacks video, controls and queue; a wide one puts the queue in a side
   pane, but only from `SideBySideMinWidth`, below which the pane would out-size the video and the layout stacks

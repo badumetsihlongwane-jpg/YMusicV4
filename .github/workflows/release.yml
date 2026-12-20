@@ -5,7 +5,7 @@ name: release
 # compat check as well as the builds.
 # A prerelease-v* tag is a test build: the same full set of artifacts in a draft prerelease, no
 # CHANGELOG section in its notes, and Sentry environment "beta".
-# A push to master, a ci/* branch, or sonora-foundation runs every build and test with Sentry
+# A push to master, a ci/* branch, or a sonora-* branch runs every build and test with Sentry
 # environment "beta" and releases nothing: no secrets.enc, no signing or notarizing, no Sentry
 # upload, no draft release. The release job only collects and checksums the files there, which
 # checks every artifact's name.
@@ -15,7 +15,7 @@ name: release
 on:
   push:
     tags: ['release-*', 'prerelease-*']
-    branches: [master, 'ci/**', sonora-foundation]
+    branches: [master, 'ci/**', 'sonora-*']
   schedule:
     - cron: '17 4 * * 1,4'
   workflow_dispatch:
